@@ -7,7 +7,8 @@ from aiogram.types import ErrorEvent, Message
 
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.bot_processor import process_private_chat_message, process_public_chat_message, \
-    process_start_command, process_new_jokes, process_stats_command, process_setting_info_command
+    process_start_command, process_new_jokes, process_stats_command, process_setting_info_command, \
+    process_set_error_chat_command, get_error_chat_id
 
 __bot_token = os.environ.get('API_TOKEN')
 
@@ -33,6 +34,11 @@ async def settings_info_command(msg: Message):
     await reply(msg=msg, answer=await process_setting_info_command(msg=msg))
 
 
+@dp.message(Command('set_error_chat'))
+async def set_error_chat_command(msg: Message):
+    await reply(msg=msg, answer=await process_set_error_chat_command(msg=msg))
+
+
 @dp.message(Command('add_new_jokes'), F.document)
 async def add_new_jokes(msg: Message):
     await reply(msg=msg, answer=await process_new_jokes(msg=msg, bot=__bot))
@@ -51,7 +57,24 @@ async def public_chat_message(msg: Message):
 @dp.errors()
 async def errors_handler(event: ErrorEvent):
     logger.exception("Cause exception %s in update %s", event.exception, event.update)
+    await _send_error_to_error_chat(event)
     return True
+
+
+async def _send_error_to_error_chat(event: ErrorEvent):
+    error_chat_id = get_error_chat_id()
+    if not error_chat_id:
+        return
+
+    error_text = (
+        f"⚠️ Ошибка в боте:\n"
+        f"{type(event.exception).__name__}: {event.exception}\n\n"
+        f"Update: {event.update}"
+    )
+    try:
+        await __bot.send_message(chat_id=error_chat_id, text=error_text[:4096])
+    except Exception:
+        logger.exception("Не удалось отправить лог ошибки в чат %s", error_chat_id)
 
 
 async def reply(msg: Message, answer: BotAnswer):

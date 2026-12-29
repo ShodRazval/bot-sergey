@@ -2,6 +2,7 @@ from application.datasource.migrations.init_mongo_database import *
 from application.datasource.repositories.users_stats_repository import UserStatsRepository
 from application.datasource.repositories.jokes_repository import JokesRepository
 from application.datasource.repositories.words_repository import WordsRepository
+from application.datasource.repositories.settings_repository import SettingsRepository
 from pymongo.database import Database
 
 
@@ -11,6 +12,7 @@ class MongoRepositories:
     __jokes_repository: JokesRepository
     __users_repository: UserStatsRepository
     __words_repository: WordsRepository
+    __settings_repository: SettingsRepository
 
     _instance = None
 
@@ -28,6 +30,7 @@ class MongoRepositories:
         self.__users_repository = UserStatsRepository(self.__connection)
         self.__jokes_repository = JokesRepository(self.__connection)
         self.__words_repository = WordsRepository(self.__connection)
+        self.__settings_repository = SettingsRepository(self.__connection)
 
     def get_users_repository(self):
         return self.__users_repository
@@ -37,3 +40,6 @@ class MongoRepositories:
 
     def get_words_repository(self):
         return self.__words_repository
+
+    def get_settings_repository(self):
+        return self.__settings_repository

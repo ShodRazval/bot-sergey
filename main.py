@@ -15,6 +15,7 @@ def main():
         repositories.get_jokes_repository(),
         repositories.get_users_repository(),
         repositories.get_words_repository(),
+        repositories.get_settings_repository(),
         create_flow()
     )
 

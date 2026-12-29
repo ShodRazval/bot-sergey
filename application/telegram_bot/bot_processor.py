@@ -6,6 +6,7 @@ from aiogram import types, Bot
 
 from application.dataset_api.parse_utils import parse_html_jokes
 from application.datasource.repositories.jokes_repository import JokesRepository
+from application.datasource.repositories.settings_repository import SettingsRepository
 from application.datasource.repositories.users_stats_repository import UserStatsRepository
 from application.datasource.repositories.words_repository import WordsRepository
 from application.flow.flow_service import FlowService
@@ -15,6 +16,7 @@ from application.telegram_bot.message_utils import get_user_id, get_user_first_n
 __joke_repository: JokesRepository
 __users_repository: UserStatsRepository
 __words_repository: WordsRepository
+__settings_repository: SettingsRepository
 
 joke_triggers = set()
 greet_triggers = set()
@@ -33,11 +35,13 @@ __flow_service: FlowService
 def init_processor(jokes_repository,
                    users_repository,
                    words_repository,
+                   settings_repository,
                    flow_service):
-    global __joke_repository, __users_repository, __words_repository, __flow_service
+    global __joke_repository, __users_repository, __words_repository, __settings_repository, __flow_service
     __joke_repository = jokes_repository
     __users_repository = users_repository
     __words_repository = words_repository
+    __settings_repository = settings_repository
     __flow_service = flow_service
 
     for joke in __words_repository.get_joke_triggers():
@@ -98,11 +102,22 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
     return bot_answer
 
 
+async def process_set_error_chat_command(msg: types.Message) -> BotAnswer:
+    bot_answer = BotAnswer()
+    chat_id = msg.chat.id
+    __settings_repository.set_error_chat_id(chat_id)
+    bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
+    return bot_answer
+
+
+def get_error_chat_id() -> int:
+    return __settings_repository.get_error_chat_id()
+
+
 async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
     bot_answer = BotAnswer()
 
-    message_text = _get_message_text(msg)
-    if not verify_token(message_text, __update_jokes_token):
+    if _verify_user(msg):
         bot_answer.set_reply("Твой батя пидор, сынок")
     else:
         if is_supported_file_extension(msg.document.file_name):
@@ -112,6 +127,12 @@ async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
             bot_answer.set_reply(f'Не получилось добавить {unprocessed_count} из {len(jokes)}')
 
     return bot_answer
+
+def _verify_user(msg: types.Message) -> bool:
+    message_text = _get_message_text(msg)
+    if not verify_token(message_text, __update_jokes_token):
+        return False
+    return True
 
 
 def _what_about_joke(answer: BotAnswer):
