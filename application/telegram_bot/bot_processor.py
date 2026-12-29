@@ -104,9 +104,12 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
 
 async def process_set_error_chat_command(msg: types.Message) -> BotAnswer:
     bot_answer = BotAnswer()
-    chat_id = msg.chat.id
-    __settings_repository.set_error_chat_id(chat_id)
-    bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
+    if not _verify_user(msg):
+        bot_answer.set_reply("Твой батя пидор, сынок")
+    else:
+        chat_id = msg.chat.id
+        __settings_repository.set_error_chat_id(chat_id)
+        bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
     return bot_answer
 
 
@@ -117,7 +120,7 @@ def get_error_chat_id() -> int:
 async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
     bot_answer = BotAnswer()
 
-    if _verify_user(msg):
+    if not _verify_user(msg):
         bot_answer.set_reply("Твой батя пидор, сынок")
     else:
         if is_supported_file_extension(msg.document.file_name):
