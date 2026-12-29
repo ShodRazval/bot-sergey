@@ -3,4 +3,4 @@
 git fetch origin
 git checkout -f origin/main
 
-docker compose up
+docker compose build --no-cache && docker compose up -d
