@@ -81,4 +81,5 @@ target/
 .exrc
 
 # virtual env
+.venv*
 venv*

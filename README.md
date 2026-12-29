@@ -1,7 +1,7 @@
 # bot-serega_v2.0
 telegram bot Sergey
 
-Python version 3.8.10
+Python version 3.15
 ```
 pip3 install --upgrade pip
 pip3 install -r requirements.txt

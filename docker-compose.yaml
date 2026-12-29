@@ -1,7 +1,6 @@
-version: '3.9'
-
 services:
   mongodb_db:
+    container_name: sergey_mongodb
     restart: always
     image: mongo:latest
     volumes:
@@ -9,24 +8,32 @@ services:
       - ./mongo:/docker-entrypoint-initdb.d
     ports:
       - "27017:27017"
-    command: mongod
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     env_file:
       - .env
-    environment:
-      MONGO_DATA_DIR: /docker_data/db
-      MONGO_INITDB_DATABASE: ${MONGO_DATABASE_NAME}
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_DB_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_DB_PASSWORD}
 
   bot:
     build: .
+    container_name: sergey_bot
+    restart: always
     working_dir: /application
     volumes:
       - .:/application
-#    environment:
-#      - BOT_API_TOKEN=$API_TOKEN
     depends_on:
-      - mongodb_db
-    links:
-      - mongodb_db
+      mongodb_db:
+        condition: service_healthy
+    environment:
+      API_TOKEN: ${API_TOKEN}
+      UPDATE_JOKES_TOKEN: ${UPDATE_JOKES_TOKEN}
+      # Внутри docker-сети бот подключается к Mongo по имени контейнера
+      MONGO_HOST: mongodb_db
+      MONGO_PORT: 27017
+      MONGO_DATABASE_NAME: ${MONGO_DATABASE_NAME}
+      MONGO_DB_USERNAME: ${MONGO_DB_USERNAME}
+      MONGO_DB_PASSWORD: ${MONGO_DB_PASSWORD}
     command: python main.py

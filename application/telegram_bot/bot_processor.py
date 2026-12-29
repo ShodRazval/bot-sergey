@@ -103,7 +103,7 @@ async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
         bot_answer.set_reply("Твой батя пидор, сынок")
     else:
         if is_supported_file_extension(msg.document.file_name):
-            file = await bot.download_file_by_id(file_id=msg.document.file_id)
+            file = await bot.download(file=msg.document.file_id)
             jokes = parse_html_jokes(file)
             unprocessed_count = __joke_repository.insert_jokes_dataset(jokes)
             bot_answer.set_reply(f'Не получилось добавить {unprocessed_count} из {len(jokes)}')
@@ -124,10 +124,6 @@ def _what_about_joke(answer: BotAnswer):
 def _get_message_text(message: types.Message) -> str:
     if message.text is not None:
         return message.text
-    if message.html_text is not None:
-        return message.html_text
-    if message.md_text is not None:
-        return message.md_text
     return ""
 
 
