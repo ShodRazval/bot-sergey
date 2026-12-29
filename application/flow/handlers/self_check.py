@@ -17,6 +17,9 @@ class SelfCheck(CheckBase):
             self.__self_triggers.add(name)
 
     def handle(self, msg: Message, answer: BotAnswer):
+        if not msg.text:
+            answer.end_flow()
+            return
         if any(word in msg.text.lower() for word in self.__self_triggers):
             pass
         else:

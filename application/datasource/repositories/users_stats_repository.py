@@ -23,7 +23,10 @@ class UserStatsRepository:
         self.__users_collection.update_one({self.__user_id_field: user_id}, {"$inc": {self.__stats_field: 1}}, upsert=True)
 
     def find_user(self, user_id):
-        return self.__users_collection.find_one({self.__user_id_field: user_id})[self.__stats_field]
+        user = self.__users_collection.find_one({self.__user_id_field: user_id})
+        if user is None:
+            return 0
+        return user[self.__stats_field]
 
     # def greet_user(self, user:User):
     #     self.__users_collection.update_one({self.__user_id_field: user.user_id}, {"$inc": {self.__stats_field: 1}}, upsert=True)

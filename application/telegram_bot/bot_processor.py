@@ -55,6 +55,9 @@ async def process_public_chat_message(msg: types.Message) -> BotAnswer:
 
 async def process_private_chat_message(msg: types.Message) -> BotAnswer:
     bot_answer = BotAnswer()
+    if not msg.text:
+        return bot_answer
+
     user_first_name = get_user_first_name(msg)
 
     if any(word in msg.text.lower() for word in foul_lang_triggers):
@@ -124,7 +127,9 @@ def _what_about_joke(answer: BotAnswer):
 def _get_message_text(message: types.Message) -> str:
     if message.text is not None:
         return message.text
-    return ""
+    if message.caption is not None:
+        return message.caption
+    return message.html_text
 
 
 def verify_token(text: str, token: str) -> bool:

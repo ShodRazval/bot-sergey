@@ -20,6 +20,8 @@ class JokeCheck(CheckBase):
             self.joke_triggers.add(joke)
 
     def handle(self, msg: Message, answer: BotAnswer):
+        if not msg.text:
+            return
         if any(word in msg.text.lower() for word in self.joke_triggers):
             answer.set_joke(self.__joke_repository.get_random_joke())
 
