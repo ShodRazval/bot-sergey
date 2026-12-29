@@ -1,0 +1,4 @@
+# Dev-зависимости для запуска тестов (pytest, mongomock, pytest-asyncio)
+pytest==9.2.0
+pytest-asyncio==1.5.0
+mongomock==4.3.0
