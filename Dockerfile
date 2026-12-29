@@ -6,7 +6,6 @@ ENV PYTHONUNBUFFERED 1
 
 WORKDIR /application
 
-COPY certs/corporate-bundle.crt /certs/corporate-bundle.crt
 COPY requirements.txt .
 
 RUN pip3 install --upgrade pip && \
