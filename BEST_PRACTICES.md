@@ -62,11 +62,12 @@ application/
     bot_dto.py                   #   BotAnswer — единая модель ответа
     message_utils.py             #   user_id (sha256), словоформы, утилиты
   flow/                          # бизнес-логика
-    flow_service.py              #   проход по чекерам
-    config.py                    #   сборка FlowService
+    message_handler.py           #   MessageHandler — корневой интерфейс (check + handle)
+    handler_chain.py             #   HandlerChain — цепочка обработчиков
+    config.py                    #   сборка публичной цепочки (create_public_chain)
     authorization_service.py     #   логика авторизации/назначения админа
     jokes_processing_service.py  #   парсинг и запись анекдотов из документов
-    handlers/                    #   CheckBase, self_check, joke_check
+    handlers/                    #   звенья цепочек (self_check, joke_check, greet/foul/joke)
   abilities/                     # фоновые задачи (legacy, сейчас не подключено)
   dataset_api/                   # парсинг датасетов (parse_utils.py)
   datasource/                    # доступ к данным
@@ -223,7 +224,7 @@ class Settings:
 - Репозитории тестируйте против `mongomock` (без реального Mongo).
 - Не тестируйте реализацию библиотек — тестируйте своё поведение.
 - Запуск: `.venv/bin/python -m pytest -q` (проектный venv, Python 3.15).
-- **Текущее состояние:** `34 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`.
+- **Текущее состояние:** `55 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_handler_chain.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`.
 - Конкурентная неблокируемость проверяется в `TestBlockingWorkOffloaded` (`test_bot_processor.py`): блокирующий вызов «зависает» в рабочем потоке, пока loop выполняет другие корутины.
 - `tests/conftest.py` задаёт тестовые токены (`API_TOKEN`, `UPDATE_JOKES_TOKEN`); наименования сущностей Mongo читаются из `entity_names.py` и от `.env` не зависят.
 - Настраивайте прогон тестов в CI до выкатки.

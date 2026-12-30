@@ -1,29 +1,28 @@
 from aiogram.types import Message
 
-from application.flow.check_base import CheckBase
+from application.flow.message_handler import MessageHandler
 from application.telegram_bot.bot_dto import BotAnswer
 
 
-class SelfCheck(CheckBase):
+class SelfCheck(MessageHandler):
     __order = 0
     __description = "Реагировать только если упонимается имя бота"
 
     __my_name = ['sergey_trudovichkov_bot', 'серж', 'серг', 'сереж', 'серёж', 'серёг', 'серый', 'serg', 'serj', 'serej']
 
-    __self_triggers = set()
-
     def __init__(self):
-        for name in self.__my_name:
-            self.__self_triggers.add(name)
+        self.__self_triggers = set(self.__my_name)
 
-    def handle(self, msg: Message, answer: BotAnswer):
-        if not msg.text:
-            answer.end_flow()
-            return
-        if any(word in msg.text.lower() for word in self.__self_triggers):
-            pass
-        else:
-            answer.end_flow()
+    def check(self, msg: Message) -> bool:
+        # Гейт: обработку прерываем, если сообщение не адресовано боту.
+        return not self._is_self_addressed(msg)
+
+    def handle(self, msg: Message, answer: BotAnswer) -> BotAnswer:
+        answer.end_flow()
+        return answer
+
+    def _is_self_addressed(self, msg: Message) -> bool:
+        return bool(msg.text) and any(word in msg.text.lower() for word in self.__self_triggers)
 
     def order(self) -> int:
         return self.__order

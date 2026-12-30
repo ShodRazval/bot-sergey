@@ -3,7 +3,7 @@ import os
 import configuration
 from application.datasource.repositories.repositories import MongoRepositories
 from application.flow.authorization_service import AuthorizationService
-from application.flow.config import init_flow_context, create_flow
+from application.flow.config import init_flow_context, create_public_chain
 from application.flow.jokes_processing_service import JokesProcessingService
 from application.telegram_bot.bot_controller import run_bot
 from application.telegram_bot.bot_processor import init_processor
@@ -27,7 +27,7 @@ def main():
         repositories.get_users_repository(),
         repositories.get_words_repository(),
         repositories.get_settings_repository(),
-        create_flow(),
+        create_public_chain(),
         authorization_service
     )
     init_jokes_processor(jokes_processing_service)

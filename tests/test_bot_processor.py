@@ -6,6 +6,9 @@ import pytest
 import application.telegram_bot.bot_processor as bp
 import application.telegram_bot.jokes_processor as jp
 from application.flow.authorization_service import AuthorizationService
+from application.flow.handlers.foul_lang_handler import FoulLangHandler
+from application.flow.handlers.greet_handler import GreetHandler
+from application.flow.handlers.joke_handler import JokeHandler
 from application.flow.jokes_processing_service import JokesProcessingService
 from application.telegram_bot.authorization_middleware import AuthorizationMiddleware, _extract_command
 from application.telegram_bot.bot_dto import BotAnswer
@@ -48,11 +51,18 @@ def _make_auth(settings=None, token="unit-test-token", admin_user_id=None):
     return AuthorizationService(settings, token)
 
 
+def _install_private_chain(foul=None, greet=None, joke=None, users_repo=None, jokes_repo=None):
+    """Собирает цепочку обработчиков приватного чата и ставит её в модуль bp."""
+    chain = bp.HandlerChain([
+        FoulLangHandler(users_repo, foul or []),
+        GreetHandler(greet or []),
+        JokeHandler(jokes_repo, joke or []),
+    ])
+    _set_module_global("__private_handler_chain", chain)
+
+
 @pytest.fixture(autouse=True)
 def _reset_globals():
-    bp.foul_lang_triggers.clear()
-    bp.greet_triggers.clear()
-    bp.joke_triggers.clear()
     # Глобалы модуля с именем __xxx: в классе Python манглирует ссылку
     # bp.__users_repository -> bp._ClassName__users_repository, поэтому задаём
     # их через setattr, чтобы достучаться до настоящего атрибута модуля.
@@ -60,6 +70,8 @@ def _reset_globals():
     _set_module_global("__joke_repository", None)
     _set_module_global("__settings_repository", None)
     _set_module_global("__authorization_service", None)
+    _set_module_global("__public_handler_chain", None)
+    _set_module_global("__private_handler_chain", None)
     yield
 
 
@@ -90,9 +102,9 @@ class TestPrivateChatNoText:
 class TestPrivateChatWithText:
     @pytest.mark.asyncio
     async def test_foul_trigger_sets_reply(self, _reset_globals):
-        bp.foul_lang_triggers.add("пидор")
-        _set_module_global("__users_repository", _FakeUsersRepository())
-        _set_module_global("__joke_repository", _FakeJokesRepository())
+        users_repo = _FakeUsersRepository()
+        jokes_repo = _FakeJokesRepository()
+        _install_private_chain(foul=["пидор"], users_repo=users_repo, jokes_repo=jokes_repo)
 
         msg = _FakeMessage(
             text="Ты пидор",
@@ -104,6 +116,48 @@ class TestPrivateChatWithText:
 
         assert answer.is_reply is True
         assert "Пошел нахуй" in answer.reply_text
+
+    @pytest.mark.asyncio
+    async def test_greet_trigger_sets_reply(self, _reset_globals):
+        _install_private_chain(greet=["прив"])
+
+        msg = _FakeMessage(text="Привет, как дела", from_user=_FakeUser(), chat=_FakeChat())
+
+        answer = await bp.process_private_chat_message(msg)
+
+        assert answer.is_reply is True
+        assert "Здарова" in answer.reply_text
+
+    @pytest.mark.asyncio
+    async def test_joke_trigger_sets_joke(self, _reset_globals):
+        _install_private_chain(joke=["анек"], jokes_repo=_FakeJokesRepository())
+
+        msg = _FakeMessage(text="Расскажи анек", from_user=_FakeUser(), chat=_FakeChat())
+
+        answer = await bp.process_private_chat_message(msg)
+
+        assert answer.is_joke is True
+        assert answer.joke_text == "Анекдот"
+
+    @pytest.mark.asyncio
+    async def test_foul_short_circuits_greet_and_joke(self, _reset_globals):
+        """Мат завершает обработку — приветствие и анекдот не срабатывают."""
+        users_repo = _FakeUsersRepository()
+        _install_private_chain(
+            foul=["пидор"],
+            greet=["прив"],
+            joke=["анек"],
+            users_repo=users_repo,
+            jokes_repo=_FakeJokesRepository(),
+        )
+
+        msg = _FakeMessage(text="Ты пидор, прив, анек", from_user=_FakeUser(), chat=_FakeChat())
+
+        answer = await bp.process_private_chat_message(msg)
+
+        assert answer.is_reply is True
+        assert "Пошел нахуй" in answer.reply_text
+        assert answer.is_joke is False
 
 
 class _FakeUsersRepository:
@@ -211,15 +265,14 @@ class TestBlockingWorkOffloaded:
         entered = asyncio.Event()
         release = threading.Event()
 
-        class _BlockingFlow:
-            def handle(self, msg):
+        class _BlockingChain:
+            def handle(self, msg, answer):
                 loop.call_soon_threadsafe(entered.set)
                 assert release.wait(timeout=5)
-                answer = BotAnswer()
                 answer.set_reply("ответ")
                 return answer
 
-        _set_module_global("__flow_service", _BlockingFlow())
+        _set_module_global("__public_handler_chain", _BlockingChain())
         msg = _FakeMessage(text="привет серёж", from_user=_FakeUser(), chat=_FakeChat(type="group"))
 
         handler_task = asyncio.create_task(bp.process_public_chat_message(msg))

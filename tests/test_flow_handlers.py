@@ -1,5 +1,6 @@
 import pytest
 
+from application.flow.handler_chain import HandlerChain
 from application.flow.handlers.joke_check import JokeCheck
 from application.flow.handlers.self_check import SelfCheck
 from application.telegram_bot.bot_dto import BotAnswer
@@ -23,34 +24,53 @@ class _FakeMessage:
         self.text = text
 
 
-class TestSelfCheckNoText:
-    def test_no_text_ends_flow(self):
+class TestSelfCheck:
+    def test_check_true_when_not_self_addressed(self):
+        assert SelfCheck().check(_FakeMessage(text="привет, мир")) is True
+
+    def test_check_false_when_self_addressed(self):
+        assert SelfCheck().check(_FakeMessage(text="привет, серёж")) is False
+
+    def test_check_true_without_text(self):
+        assert SelfCheck().check(_FakeMessage(text=None)) is True
+
+    def test_handle_ends_flow(self):
         check = SelfCheck()
         answer = BotAnswer()
 
-        check.handle(_FakeMessage(text=None), answer)
+        check.handle(_FakeMessage(text="любое"), answer)
 
         assert answer.is_end_check() is True
         assert answer.is_reply is False
         assert answer.is_joke is False
 
 
-class TestJokeCheckNoText:
-    def test_no_text_does_not_set_joke(self):
+class TestJokeCheck:
+    def test_check_true_with_trigger(self):
         check = JokeCheck(
             jokes_repository=_FakeJokesRepository(),
             words_repository=_FakeWordsRepository(joke_triggers=["анек"]),
         )
-        answer = BotAnswer()
 
-        check.handle(_FakeMessage(text=None), answer)
+        assert check.check(_FakeMessage(text="Расскажи анекдот")) is True
 
-        assert answer.is_joke is False
-        assert answer.is_reply is False
+    def test_check_false_without_trigger(self):
+        check = JokeCheck(
+            jokes_repository=_FakeJokesRepository(),
+            words_repository=_FakeWordsRepository(joke_triggers=["анек"]),
+        )
 
+        assert check.check(_FakeMessage(text="привет")) is False
 
-class TestJokeCheckWithText:
-    def test_matching_trigger_sets_joke(self):
+    def test_check_false_without_text(self):
+        check = JokeCheck(
+            jokes_repository=_FakeJokesRepository(),
+            words_repository=_FakeWordsRepository(joke_triggers=["анек"]),
+        )
+
+        assert check.check(_FakeMessage(text=None)) is False
+
+    def test_handle_sets_joke(self):
         check = JokeCheck(
             jokes_repository=_FakeJokesRepository(),
             words_repository=_FakeWordsRepository(joke_triggers=["анек"]),
@@ -63,11 +83,34 @@ class TestJokeCheckWithText:
         assert answer.joke_text == "Анекдот"
 
 
-class TestSelfCheckWithName:
-    def test_name_mention_does_not_end_flow(self):
-        check = SelfCheck()
+class TestPublicHandlerChain:
+    def _chain(self):
+        return HandlerChain([
+            SelfCheck(),
+            JokeCheck(
+                jokes_repository=_FakeJokesRepository(),
+                words_repository=_FakeWordsRepository(joke_triggers=["анек"]),
+            ),
+        ])
+
+    def test_joke_fires_when_self_addressed_with_trigger(self):
         answer = BotAnswer()
 
-        check.handle(_FakeMessage(text="привет, серёж"), answer)
+        self._chain().handle(_FakeMessage(text="привет, серёж, анек"), answer)
 
-        assert answer.is_end_check() is False
+        assert answer.is_joke is True
+
+    def test_no_joke_when_not_self_addressed(self):
+        answer = BotAnswer()
+
+        self._chain().handle(_FakeMessage(text="привет, анек"), answer)
+
+        assert answer.is_joke is False
+        assert answer.is_end_check() is True
+
+    def test_no_joke_without_text(self):
+        answer = BotAnswer()
+
+        self._chain().handle(_FakeMessage(text=None), answer)
+
+        assert answer.is_joke is False
