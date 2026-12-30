@@ -69,6 +69,7 @@ application/
     jokes_processing_service.py  #   парсинг и запись анекдотов из документов
     handlers/                    #   звенья цепочек (self_check, joke_check, greet/foul/joke)
   abilities/                     # фоновые задачи (legacy, сейчас не подключено)
+  games/                         # игровые команды (bigger_service.py — BiggerService)
   dataset_api/                   # парсинг датасетов (parse_utils.py)
   datasource/                    # доступ к данным
     entity_names.py              #   наименования коллекций/полей/индексов (единое место)
@@ -168,6 +169,7 @@ class Settings:
 
 - `/start` — приветствие.
 - `/stats` — статистика пользователя.
+- `/bigger` — игровая команда: прибавляет к свойству `dick_length` пользователя случайное число от −100 до 100 (значение с одной цифрой после запятой). Логика — в `application/games/bigger_service.py` (`BiggerService`).
 - `/settings_info` — информация о настройках (защищено).
 - `/set_error_chat` — задать чат для отправки ошибок (защищено, используется `errors_handler`).
 - `/add_admin <token>` — назначить пользователя администратором (точка входа).

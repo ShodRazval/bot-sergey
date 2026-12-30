@@ -72,6 +72,7 @@ def _reset_globals():
     _set_module_global("__authorization_service", None)
     _set_module_global("__public_handler_chain", None)
     _set_module_global("__private_handler_chain", None)
+    _set_module_global("__bigger_service", None)
     yield
 
 
@@ -161,11 +162,17 @@ class TestPrivateChatWithText:
 
 
 class _FakeUsersRepository:
+    def __init__(self, dick_length=0.0):
+        self.dick_length = dick_length
+
     def fuck_off_inc(self, user_id):
         pass
 
     def find_user(self, user_id):
         return 1
+
+    def get_dick_length(self, user_id):
+        return self.dick_length
 
 
 class _FakeJokesRepository:
@@ -236,6 +243,9 @@ class TestBlockingWorkOffloaded:
                 loop.call_soon_threadsafe(entered.set)
                 assert release.wait(timeout=5)
                 return 3
+
+            def get_dick_length(self, user_id):
+                return 0.0
 
         _set_module_global("__users_repository", _BlockingUsersRepository())
         msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
@@ -480,6 +490,43 @@ class TestJokesProcessingService:
             "Длинный анекдот про программиста номер один",
             "Длинный анекдот про программиста номер два",
         ]
+
+
+class TestBiggerCommand:
+    @pytest.mark.asyncio
+    async def test_builds_reply_from_service_message(self, _reset_globals):
+        class _FakeBiggerService:
+            def __init__(self):
+                self.result = bp.BiggerResult(delta=25.0, length=40.0)
+
+            def increase(self, user_id):
+                return self.result
+
+            def build_message(self, user_name, result):
+                return f"{user_name}: {result.delta} -> {result.length}"
+
+        fake = _FakeBiggerService()
+        _set_module_global("__bigger_service", fake)
+        msg = _FakeMessage(text="/bigger", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
+
+        answer = await bp.process_bigger_command(msg)
+
+        assert answer.is_reply is True
+        assert answer.reply_text == "Тест: 25.0 -> 40.0"
+
+
+class TestStatsCommand:
+    @pytest.mark.asyncio
+    async def test_includes_current_dick_length(self, _reset_globals):
+        repo = _FakeUsersRepository(dick_length=12.5)
+        _set_module_global("__users_repository", repo)
+        msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
+
+        answer = await bp.process_stats_command(msg)
+
+        assert answer.is_reply is True
+        assert "сходило нахуй 1 раз!" in answer.reply_text
+        assert "Текущий размер: 12.5 см" in answer.reply_text
 
 
 class TestAddAdminCommand:

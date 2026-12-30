@@ -9,6 +9,7 @@ class UsersNames:
     COLLECTION: str = "user_stats"
     USER_ID_FIELD: str = "user_id"
     STATS_FIELD: str = "user_stat"
+    DICK_LENGTH_FIELD: str = "dick_length"
     USER_ID_INDEX: str = "user_id_index"
 
 

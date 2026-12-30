@@ -14,6 +14,7 @@ from application.flow.handler_chain import HandlerChain
 from application.flow.handlers.foul_lang_handler import FoulLangHandler
 from application.flow.handlers.greet_handler import GreetHandler
 from application.flow.handlers.joke_handler import JokeHandler
+from application.games.bigger_service import BiggerResult, BiggerService
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.message_utils import get_user_id, get_user_first_name, get_word_form
 
@@ -22,6 +23,7 @@ __users_repository: UserStatsRepository
 __words_repository: WordsRepository
 __settings_repository: SettingsRepository
 __authorization_service: AuthorizationService
+__bigger_service: BiggerService
 
 last_time_joke = datetime.now()
 
@@ -37,15 +39,17 @@ def init_processor(jokes_repository,
                    words_repository,
                    settings_repository,
                    public_handler_chain,
-                   authorization_service):
+                   authorization_service,
+                   bigger_service):
     global __joke_repository, __users_repository, __words_repository, __settings_repository
-    global __authorization_service, __public_handler_chain, __private_handler_chain
+    global __authorization_service, __public_handler_chain, __private_handler_chain, __bigger_service
     __joke_repository = jokes_repository
     __users_repository = users_repository
     __words_repository = words_repository
     __settings_repository = settings_repository
     __public_handler_chain = public_handler_chain
     __authorization_service = authorization_service
+    __bigger_service = bigger_service
 
     __private_handler_chain = HandlerChain([
         FoulLangHandler(users_repository, __words_repository.get_foul_triggers()),
@@ -97,9 +101,22 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
     user_id = get_user_id(msg)
 
     fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
-    bot_answer.set_reply(f'{user_name}, сходило нахуй {fuck_off_count} {get_word_form(fuck_off_count)}!')
+    dick_length = await asyncio.to_thread(__users_repository.get_dick_length, user_id)
+    bot_answer.set_reply(
+        f'{user_name}, сходило нахуй {fuck_off_count} {get_word_form(fuck_off_count)}!\n'
+        f'Текущий размер: {dick_length:.1f} см'
+    )
     if random.randint(1, 10) == 1:
         bot_answer.set_joke(f'\"сходило\" потому что гендерно нейтрально')
+    return bot_answer
+
+
+async def process_bigger_command(msg: types.Message) -> BotAnswer:
+    bot_answer = BotAnswer()
+    user_name = get_user_first_name(msg)
+    user_id = get_user_id(msg)
+    result = await asyncio.to_thread(__bigger_service.increase, user_id)
+    bot_answer.set_reply(__bigger_service.build_message(user_name, result))
     return bot_answer
 
 

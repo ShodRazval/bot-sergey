@@ -19,3 +19,18 @@ class UserStatsRepository:
         if user is None:
             return 0
         return user[UsersNames.STATS_FIELD]
+
+    def get_dick_length(self, user_id) -> float:
+        user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
+        if user is None or UsersNames.DICK_LENGTH_FIELD not in user:
+            return 0.0
+        return user[UsersNames.DICK_LENGTH_FIELD]
+
+    def update_dick_length(self, user_id, value: float):
+        self.__users_collection.update_one(
+            {UsersNames.USER_ID_FIELD: user_id},
+            {"$set": {UsersNames.DICK_LENGTH_FIELD: value}},
+            upsert=True,
+        )
+
+

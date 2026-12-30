@@ -1,0 +1,123 @@
+import mongomock
+import pytest
+
+from application.datasource.repositories.users_stats_repository import UserStatsRepository
+from application.games.bigger_service import BiggerResult, BiggerService
+
+
+def _make_repo_and_service():
+    db = mongomock.MongoClient()["test_db"]
+    repo = UserStatsRepository(db)
+    return repo, BiggerService(repo)
+
+
+class TestBiggerService:
+    def test_increase_starts_from_zero_for_new_user(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        monkeypatch.setattr(service, "_random_delta", lambda: 25.0)
+
+        result = service.increase("user_1")
+
+        assert result.delta == 25.0
+        assert result.length == 25.0
+        assert repo.get_dick_length("user_1") == 25.0
+
+    def test_increase_adds_to_current_value(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        repo.update_dick_length("user_1", 10.0)
+        monkeypatch.setattr(service, "_random_delta", lambda: -30.0)
+
+        result = service.increase("user_1")
+
+        assert result.delta == -30.0
+        assert result.length == -20.0
+        assert repo.get_dick_length("user_1") == -20.0
+
+    def test_result_has_one_decimal_place(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        repo.update_dick_length("user_1", 10.05)
+        # _random_delta в проде всегда возвращает значение с одной цифрой после запятой.
+        monkeypatch.setattr(service, "_random_delta", lambda: 0.6)
+
+        result = service.increase("user_1")
+
+        assert result.delta == 0.6
+        assert round(result.length, 1) == result.length
+
+    @pytest.mark.parametrize("delta,current,expected", [
+        (100, 0.0, 100.0),
+        (-100, 50.0, -50.0),
+        (37, 8.0, 45.0),
+    ])
+    def test_accumulates_correctly(self, monkeypatch, delta, current, expected):
+        repo, service = _make_repo_and_service()
+        repo.update_dick_length("user_1", current)
+        monkeypatch.setattr(service, "_random_delta", lambda: delta)
+
+        result = service.increase("user_1")
+
+        assert result.delta == delta
+        assert result.length == expected
+
+
+class TestBiggerServiceRandomDelta:
+    def _service(self):
+        return _make_repo_and_service()[1]
+
+    def test_always_within_full_range_and_one_decimal(self):
+        service = self._service()
+
+        for _ in range(5000):
+            delta = service._random_delta()
+            assert BiggerService.MIN_DELTA <= delta <= BiggerService.MAX_DELTA
+            assert round(delta, 1) == delta
+
+    def test_weight_shifted_strongly_toward_center(self):
+        """Большая часть значений лежит в узкой полосе вокруг CENTER."""
+        service = self._service()
+
+        near_center = sum(
+            abs(service._random_delta() - BiggerService.CENTER) <= BiggerService.NEAR_ZERO_RADIUS
+            for _ in range(20000)
+        )
+        at_edge = sum(
+            abs(service._random_delta()) >= 90
+            for _ in range(20000)
+        )
+
+        # ~90% попадает в полосу CENTER ± RADIUS, а на край (±90+) приходится ~0.5%.
+        assert near_center > at_edge * 50
+
+    def test_mean_is_near_center(self):
+        service = self._service()
+
+        samples = [service._random_delta() for _ in range(20000)]
+        mean = sum(samples) / len(samples)
+
+        assert abs(mean - BiggerService.CENTER) < 1.0
+
+
+class TestBiggerServiceBuildMessage:
+    def _service(self):
+        return _make_repo_and_service()[1]
+
+    def test_positive_delta_uses_masculine_words(self):
+        text = self._service().build_message(
+            "Тест", BiggerResult(delta=25.0, length=40.0)
+        )
+
+        assert text == "Хуй Тест подрос на 25.0 см\nОбщая длинна: 40.0 см"
+
+    def test_negative_delta_uses_feminine_words(self):
+        text = self._service().build_message(
+            "Тест", BiggerResult(delta=-30.0, length=-10.0)
+        )
+
+        assert text == "Пизда Тест подросла на -30.0 см\nОбщая глубина: -10.0 см"
+
+    def test_negative_delta_positive_total(self):
+        text = self._service().build_message(
+            "Тест", BiggerResult(delta=-5.0, length=15.0)
+        )
+
+        assert text == "Пизда Тест подросла на -5.0 см\nОбщая длинна: 15.0 см"

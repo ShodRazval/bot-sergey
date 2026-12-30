@@ -23,3 +23,22 @@ class TestUserStatsRepository:
         count = repo.find_user("user_1")
 
         assert count == 2
+
+    def test_dick_length_zero_when_missing(self):
+        repo = self._make_repo()
+
+        assert repo.get_dick_length("no_such_user") == 0.0
+
+    def test_update_and_get_dick_length(self):
+        repo = self._make_repo()
+
+        repo.update_dick_length("user_1", 15.3)
+
+        assert repo.get_dick_length("user_1") == 15.3
+
+    def test_update_overwrites_previous_dick_length(self):
+        repo = self._make_repo()
+        repo.update_dick_length("user_1", 10.0)
+        repo.update_dick_length("user_1", -25.7)
+
+        assert repo.get_dick_length("user_1") == -25.7
