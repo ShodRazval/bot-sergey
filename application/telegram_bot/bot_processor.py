@@ -1,15 +1,15 @@
 import asyncio
-import os
+import logging
 import random
 from datetime import datetime
 
 from aiogram import types, Bot
 
-from application.dataset_api.parse_utils import parse_html_jokes
 from application.datasource.repositories.jokes_repository import JokesRepository
 from application.datasource.repositories.settings_repository import SettingsRepository
 from application.datasource.repositories.users_stats_repository import UserStatsRepository
 from application.datasource.repositories.words_repository import WordsRepository
+from application.flow.authorization_service import AuthorizationService
 from application.flow.flow_service import FlowService
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.message_utils import get_user_id, get_user_first_name, get_word_form
@@ -18,6 +18,7 @@ __joke_repository: JokesRepository
 __users_repository: UserStatsRepository
 __words_repository: WordsRepository
 __settings_repository: SettingsRepository
+__authorization_service: AuthorizationService
 
 joke_triggers = set()
 greet_triggers = set()
@@ -26,9 +27,7 @@ __my_name = ['серж', 'серг', 'serg', 'сереж', 'серёж', 'сер
 
 last_time_joke = datetime.now()
 
-__update_jokes_token = os.environ.get('UPDATE_JOKES_TOKEN')
-
-supported_file_extension = '.html'  # TODO: should be used in process_new_jokes()
+__logger = logging.getLogger('serega')
 
 __flow_service: FlowService
 
@@ -37,13 +36,16 @@ def init_processor(jokes_repository,
                    users_repository,
                    words_repository,
                    settings_repository,
-                   flow_service):
+                   flow_service,
+                   authorization_service):
     global __joke_repository, __users_repository, __words_repository, __settings_repository, __flow_service
+    global __authorization_service
     __joke_repository = jokes_repository
     __users_repository = users_repository
     __words_repository = words_repository
     __settings_repository = settings_repository
     __flow_service = flow_service
+    __authorization_service = authorization_service
 
     for joke in __words_repository.get_joke_triggers():
         joke_triggers.add(joke)
@@ -106,12 +108,26 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
 
 async def process_set_error_chat_command(msg: types.Message) -> BotAnswer:
     bot_answer = BotAnswer()
-    if not _verify_user(msg):
-        bot_answer.set_reply("Твой батя пидор, сынок")
+    chat_id = msg.chat.id
+    await asyncio.to_thread(__settings_repository.set_error_chat_id, chat_id)
+    bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
+    return bot_answer
+
+
+async def process_add_admin_command(msg: types.Message) -> BotAnswer:
+    """Назначает пользователя администратором по глобальному токену."""
+    bot_answer = BotAnswer()
+    token = AuthorizationService.extract_token(msg.text)
+    if not token:
+        bot_answer.set_reply("Использование: /add_admin <токен>")
+        return bot_answer
+
+    user_id = get_user_id(msg)
+    granted = await asyncio.to_thread(__authorization_service.add_admin, user_id, token)
+    if granted:
+        bot_answer.set_reply("Вы добавлены в администраторы")
     else:
-        chat_id = msg.chat.id
-        await asyncio.to_thread(__settings_repository.set_error_chat_id, chat_id)
-        bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
+        bot_answer.set_reply("Неверный токен")
     return bot_answer
 
 
@@ -119,25 +135,10 @@ def get_error_chat_id() -> int:
     return __settings_repository.get_error_chat_id()
 
 
-async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
-    bot_answer = BotAnswer()
-
-    if not _verify_user(msg):
-        bot_answer.set_reply("Твой батя пидор, сынок")
-    else:
-        if is_supported_file_extension(msg.document.file_name):
-            file = await bot.download(file=msg.document.file_id)
-            jokes = await asyncio.to_thread(parse_html_jokes, file)
-            unprocessed_count = await asyncio.to_thread(__joke_repository.insert_jokes_dataset, jokes)
-            bot_answer.set_reply(f'Не получилось добавить {unprocessed_count} из {len(jokes)}')
-
-    return bot_answer
-
-def _verify_user(msg: types.Message) -> bool:
-    message_text = _get_message_text(msg)
-    if not verify_token(message_text, __update_jokes_token):
-        return False
-    return True
+async def _verify_user(msg: types.Message) -> bool:
+    """True, если пользователь — администратор (через AuthorizationService)."""
+    user_id = get_user_id(msg)
+    return await asyncio.to_thread(__authorization_service.verify, user_id)
 
 
 def _what_about_joke(answer: BotAnswer):
@@ -148,24 +149,3 @@ def _what_about_joke(answer: BotAnswer):
     if total_hours > 1 and random_value > 5:
         last_time_joke = datetime.now()
         answer.set_joke(__joke_repository.get_random_joke())
-
-
-def _get_message_text(message: types.Message) -> str:
-    if message.text is not None:
-        return message.text
-    if message.caption is not None:
-        return message.caption
-    return message.html_text
-
-
-def verify_token(text: str, token: str) -> bool:
-    if text.find(token) != -1:
-        return True
-    return False
-
-
-def is_supported_file_extension(file_name: str) -> bool:
-    extension = os.path.splitext(file_name)[1]
-    if file_name.find(extension):
-        return True
-    return False

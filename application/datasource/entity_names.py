@@ -6,30 +6,37 @@
 
 
 class UsersNames:
-    COLLECTION = "user_stats"
-    USER_ID_FIELD = "user_id"
-    STATS_FIELD = "user_stat"
-    USER_ID_INDEX = "user_id_index"
+    COLLECTION: str = "user_stats"
+    USER_ID_FIELD: str = "user_id"
+    STATS_FIELD: str = "user_stat"
+    USER_ID_INDEX: str = "user_id_index"
 
 
 class JokesNames:
-    COLLECTION = "jokes"
-    HASH_FIELD = "hash_id"
-    TEXT_FIELD = "text"
-    HASH_INDEX = "jokes_uniq_index"
+    COLLECTION: str = "jokes"
+    HASH_FIELD: str = "hash_id"
+    TEXT_FIELD: str = "text"
+    HASH_INDEX: str = "jokes_uniq_index"
 
 
 class WordsNames:
-    COLLECTION = "words_triggers"
-    GROUP_FIELD = "grope"
-    TRIGGERS_FIELD = "triggers"
-    JOKE_TRIGGERS_GROUP = "joke_trigger_words"
-    GREETINGS_GROUP = "greatings_trigger_words"
-    FOUL_LANG_GROUP = "foul_lang_trigger_words"
+    COLLECTION: str = "words_triggers"
+    GROUP_FIELD: str = "grope"
+    TRIGGERS_FIELD: str = "triggers"
+    JOKE_TRIGGERS_GROUP: str = "joke_trigger_words"
+    GREETINGS_GROUP: str = "greatings_trigger_words"
+    FOUL_LANG_GROUP: str = "foul_lang_trigger_words"
 
 
 class SettingsNames:
-    COLLECTION = "bot_settings"
-    SETTINGS_ID_FIELD = "settings_id"
-    ERROR_CHAT_FIELD = "error_chat_id"
-    SETTINGS_ID = "main"
+    COLLECTION: str = "bot_settings"
+    SETTINGS_ID_FIELD: str = "settings_id"
+    ERROR_CHAT_FIELD: str = "error_chat_id"
+    SETTINGS_ID: str = "main"
+
+
+class UserSettingsNames:
+    COLLECTION: str = "user_settings"
+    USER_ID_FIELD: str = "user_id"
+    IS_ADMIN_FIELD: str = "is_admin"
+    USER_ID_INDEX: str = "user_settings_user_id_index"

@@ -2,7 +2,7 @@ import os
 from pymongo.database import Database
 from pymongo import MongoClient
 
-from application.datasource.entity_names import JokesNames, UsersNames, WordsNames
+from application.datasource.entity_names import JokesNames, UsersNames, WordsNames, UserSettingsNames
 
 __database_name = os.environ.get('MONGO_DATABASE_NAME')
 __username = os.environ.get('MONGO_DB_USERNAME')
@@ -32,9 +32,12 @@ def init_db():
     users_collection = bot_serega_db_connection[UsersNames.COLLECTION]
     jokes_collection = bot_serega_db_connection[JokesNames.COLLECTION]
     words_collection = bot_serega_db_connection[WordsNames.COLLECTION]
+    user_settings_collection = bot_serega_db_connection[UserSettingsNames.COLLECTION]
 
     users_collection.create_index([(UsersNames.USER_ID_FIELD, 1)], name=UsersNames.USER_ID_INDEX, unique=True)
     jokes_collection.create_index([(JokesNames.HASH_FIELD, 1)], name=JokesNames.HASH_INDEX, unique=True)
+    user_settings_collection.create_index([(UserSettingsNames.USER_ID_FIELD, 1)],
+                                          name=UserSettingsNames.USER_ID_INDEX, unique=True)
 
     global __data_base_connection, __mongo_client
     __mongo_client = mongo_client

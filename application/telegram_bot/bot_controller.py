@@ -7,14 +7,18 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import ErrorEvent, Message
 
 from application.telegram_bot.bot_dto import BotAnswer
+from application.telegram_bot.authorization_middleware import AuthorizationMiddleware
 from application.telegram_bot.bot_processor import process_private_chat_message, process_public_chat_message, \
-    process_start_command, process_new_jokes, process_stats_command, process_setting_info_command, \
-    process_set_error_chat_command, get_error_chat_id
+    process_start_command, process_stats_command, process_setting_info_command, \
+    process_set_error_chat_command, process_add_admin_command, get_error_chat_id
+from application.telegram_bot.jokes_processor import process_new_jokes
 
 __bot_token = os.environ.get('API_TOKEN')
 
 __bot = Bot(token=__bot_token)
 dp = Dispatcher()
+
+dp.message.middleware(AuthorizationMiddleware())
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger('serega')
@@ -40,8 +44,18 @@ async def set_error_chat_command(msg: Message):
     await reply(msg=msg, answer=await process_set_error_chat_command(msg=msg))
 
 
+@dp.message(Command('add_admin'))
+async def add_admin_command(msg: Message):
+    await reply(msg=msg, answer=await process_add_admin_command(msg=msg))
+
+
 @dp.message(Command('add_new_jokes'), F.document)
 async def add_new_jokes(msg: Message):
+    await reply(msg=msg, answer=await process_new_jokes(msg=msg, bot=__bot))
+
+
+@dp.message(F.document, F.media_group_id.is_not(None))
+async def add_new_jokes_group(msg: Message):
     await reply(msg=msg, answer=await process_new_jokes(msg=msg, bot=__bot))
 
 

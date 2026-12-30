@@ -1,5 +1,7 @@
 division_remainder = (2, 3, 4)
 
+import hashlib
+
 
 def get_word_form(count):
     if count % 10 in division_remainder:
@@ -20,7 +22,20 @@ def get_text(message):
 
 
 def get_user_id(message):
-    return str(message.from_user.id)
+    """Стабильный идентификатор пользователя — хеш из нескольких уникальных параметров.
+
+    Использует Telegram-идентификатор, username, имя и фамилию, чтобы идентификатор
+    был менее предсказуемым, чем голый user.id.
+    """
+    user = message.from_user
+    parts = [
+        getattr(user, "id", ""),
+        getattr(user, "username", ""),
+        getattr(user, "first_name", ""),
+        getattr(user, "last_name", ""),
+    ]
+    raw = "\x1f".join(str(part) for part in parts)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def is_contain(text, words):
