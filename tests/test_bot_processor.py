@@ -164,6 +164,7 @@ class TestPrivateChatWithText:
 class _FakeUsersRepository:
     def __init__(self, dick_length=0.0):
         self.dick_length = dick_length
+        self.last_bigger_time = None
 
     def fuck_off_inc(self, user_id):
         pass
@@ -173,6 +174,13 @@ class _FakeUsersRepository:
 
     def get_dick_length(self, user_id):
         return self.dick_length
+
+    def get_last_bigger_time(self, user_id):
+        return self.last_bigger_time
+
+    def update_dick_length(self, user_id, value):
+        self.dick_length = value
+        self.last_bigger_time = bp.datetime.now()
 
 
 class _FakeJokesRepository:
@@ -494,25 +502,18 @@ class TestJokesProcessingService:
 
 class TestBiggerCommand:
     @pytest.mark.asyncio
-    async def test_builds_reply_from_service_message(self, _reset_globals):
+    async def test_delegates_to_service_handle(self, _reset_globals):
         class _FakeBiggerService:
-            def __init__(self):
-                self.result = bp.BiggerResult(delta=25.0, length=40.0)
+            def handle(self, user_id, user_name):
+                return f"{user_name}: handled"
 
-            def increase(self, user_id):
-                return self.result
-
-            def build_message(self, user_name, result):
-                return f"{user_name}: {result.delta} -> {result.length}"
-
-        fake = _FakeBiggerService()
-        _set_module_global("__bigger_service", fake)
+        _set_module_global("__bigger_service", _FakeBiggerService())
         msg = _FakeMessage(text="/bigger", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
 
         answer = await bp.process_bigger_command(msg)
 
         assert answer.is_reply is True
-        assert answer.reply_text == "Тест: 25.0 -> 40.0"
+        assert answer.reply_text == "Тест: handled"
 
 
 class TestStatsCommand:

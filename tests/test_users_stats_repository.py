@@ -42,3 +42,23 @@ class TestUserStatsRepository:
         repo.update_dick_length("user_1", -25.7)
 
         assert repo.get_dick_length("user_1") == -25.7
+
+    def test_last_bigger_time_none_when_missing(self):
+        repo = self._make_repo()
+
+        assert repo.get_last_bigger_time("no_such_user") is None
+
+    def test_update_dick_length_stamps_last_bigger_time(self):
+        repo = self._make_repo()
+
+        repo.update_dick_length("user_1", 15.3)
+
+        last_time = repo.get_last_bigger_time("user_1")
+        assert last_time is not None
+
+    def test_get_last_bigger_time_unchanged_by_other_updates(self):
+        """Прочие записи (fuck_off_inc) не трогают last_bigger_time."""
+        repo = self._make_repo()
+        repo.fuck_off_inc("user_1")
+
+        assert repo.get_last_bigger_time("user_1") is None

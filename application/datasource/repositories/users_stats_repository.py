@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pymongo.collection import Collection
 from pymongo.database import Database
 
@@ -29,8 +31,19 @@ class UserStatsRepository:
     def update_dick_length(self, user_id, value: float):
         self.__users_collection.update_one(
             {UsersNames.USER_ID_FIELD: user_id},
-            {"$set": {UsersNames.DICK_LENGTH_FIELD: value}},
+            {
+                "$set": {
+                    UsersNames.DICK_LENGTH_FIELD: value,
+                    UsersNames.LAST_BIGGER_FIELD: datetime.now(),
+                }
+            },
             upsert=True,
         )
+
+    def get_last_bigger_time(self, user_id) -> datetime | None:
+        user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
+        if user is None or UsersNames.LAST_BIGGER_FIELD not in user:
+            return None
+        return user[UsersNames.LAST_BIGGER_FIELD]
 
 

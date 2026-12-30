@@ -1,5 +1,6 @@
 import random
 from dataclasses import dataclass
+from datetime import datetime
 
 from application.datasource.repositories.users_stats_repository import UserStatsRepository
 
@@ -37,8 +38,25 @@ class BiggerService:
     NEAR_ZERO_PROB = 0.97
     NEAR_ZERO_RADIUS = 10
 
+    # Кулдаун команды /bigger: не чаще одного срабатывания на пользователя в N секунд.
+    COOLDOWN_SECONDS = 600
+
     def __init__(self, users_repository: UserStatsRepository):
         self.__users_repository = users_repository
+
+    def handle(self, user_id: str, user_name: str) -> str:
+        """Выполняет ход /bigger и возвращает готовое сообщение для пользователя.
+
+        Проверяет кулдаун по времени последнего вызова (хранится в репозитории):
+        если он не истёк — возвращает сообщение-отказ, иначе увеличивает размер
+        и возвращает сообщение-результат.
+        """
+        last_time = self.__users_repository.get_last_bigger_time(user_id)
+        remaining = self._remaining_seconds(last_time)
+        if remaining > 0:
+            return self._blocked_message(user_name, remaining)
+        result = self.increase(user_id)
+        return self.build_message(user_name, result)
 
     def increase(self, user_id: str) -> BiggerResult:
         current = self.__users_repository.get_dick_length(user_id)
@@ -82,3 +100,19 @@ class BiggerService:
             high = self.CENTER + self.NEAR_ZERO_RADIUS
             return round(random.uniform(low, high), 1)
         return round(random.uniform(self.MIN_DELTA, self.MAX_DELTA), 1)
+
+    def _remaining_seconds(self, last_time) -> int:
+        """Сколько секунд осталось до разрешённого следующего срабатывания /bigger."""
+        if last_time is None:
+            return 0
+        elapsed = (datetime.now() - last_time).total_seconds()
+        return max(0, int(self.COOLDOWN_SECONDS - elapsed))
+
+    def _blocked_message(self, user_name: str, remaining: int) -> str:
+        return f'Не так быстро, {user_name}! Подожди {self._format_remaining(remaining)}'
+
+    def _format_remaining(self, seconds: int) -> str:
+        minutes, sec = divmod(seconds, 60)
+        if minutes:
+            return f'{minutes} мин {sec} сек'
+        return f'{sec} сек'

@@ -10,6 +10,7 @@ class UsersNames:
     USER_ID_FIELD: str = "user_id"
     STATS_FIELD: str = "user_stat"
     DICK_LENGTH_FIELD: str = "dick_length"
+    LAST_BIGGER_FIELD: str = "last_bigger_time"
     USER_ID_INDEX: str = "user_id_index"
 
 

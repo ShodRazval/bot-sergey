@@ -121,3 +121,70 @@ class TestBiggerServiceBuildMessage:
         )
 
         assert text == "Пизда Тест подросла на -5.0 см\nОбщая длинна: 15.0 см"
+
+
+class TestBiggerServiceHandle:
+    def test_first_call_allowed_and_updates_length(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        monkeypatch.setattr(service, "_random_delta", lambda: 10.0)
+
+        message = service.handle("user_1", "Тест")
+
+        assert "подрос" in message
+        assert repo.get_dick_length("user_1") == 10.0
+
+    def test_second_call_within_cooldown_is_blocked(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        monkeypatch.setattr(service, "_random_delta", lambda: 10.0)
+
+        first = service.handle("user_1", "Тест")
+        second = service.handle("user_1", "Тест")
+
+        assert "подрос" in first
+        assert "Не так быстро" in second
+        assert "подрос" not in second
+
+    def test_blocked_call_does_not_change_length(self, monkeypatch):
+        repo, service = _make_repo_and_service()
+        monkeypatch.setattr(service, "_random_delta", lambda: 10.0)
+
+        service.handle("user_1", "Тест")
+        value_after_first = repo.get_dick_length("user_1")
+        service.handle("user_1", "Тест")
+
+        assert repo.get_dick_length("user_1") == value_after_first
+
+
+class TestBiggerServiceCooldown:
+    def _service(self):
+        return _make_repo_and_service()[1]
+
+    def test_remaining_seconds_none_is_zero(self):
+        assert self._service()._remaining_seconds(None) == 0
+
+    def test_remaining_seconds_resets_after_cooldown(self):
+        import datetime as _dt
+
+        service = self._service()
+        last = _dt.datetime.now() - _dt.timedelta(seconds=service.COOLDOWN_SECONDS)
+
+        assert service._remaining_seconds(last) == 0
+
+    def test_remaining_seconds_positive_within_cooldown(self):
+        import datetime as _dt
+
+        service = self._service()
+        last = _dt.datetime.now() - _dt.timedelta(seconds=60)
+
+        assert 0 < service._remaining_seconds(last) <= service.COOLDOWN_SECONDS
+
+    def test_format_remaining(self):
+        service = self._service()
+
+        assert service._format_remaining(30) == "30 сек"
+        assert service._format_remaining(125) == "2 мин 5 сек"
+
+    def test_blocked_message(self):
+        service = self._service()
+
+        assert service._blocked_message("Тест", 125) == "Не так быстро, Тест! Подожди 2 мин 5 сек"

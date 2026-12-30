@@ -14,7 +14,7 @@ from application.flow.handler_chain import HandlerChain
 from application.flow.handlers.foul_lang_handler import FoulLangHandler
 from application.flow.handlers.greet_handler import GreetHandler
 from application.flow.handlers.joke_handler import JokeHandler
-from application.games.bigger_service import BiggerResult, BiggerService
+from application.games.bigger_service import BiggerService
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.message_utils import get_user_id, get_user_first_name, get_word_form
 
@@ -115,8 +115,7 @@ async def process_bigger_command(msg: types.Message) -> BotAnswer:
     bot_answer = BotAnswer()
     user_name = get_user_first_name(msg)
     user_id = get_user_id(msg)
-    result = await asyncio.to_thread(__bigger_service.increase, user_id)
-    bot_answer.set_reply(__bigger_service.build_message(user_name, result))
+    bot_answer.set_reply(await asyncio.to_thread(__bigger_service.handle, user_id, user_name))
     return bot_answer
 
 
