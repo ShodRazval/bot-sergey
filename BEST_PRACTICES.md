@@ -213,10 +213,7 @@ fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
 - Не тестируйте реализацию библиотек — тестируйте своё поведение.
 - Запуск: `.venv/bin/python -m pytest -q` (или `pytest`). Dev-зависимости в `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `mongomock`); asyncio-фикстуры настроены в `pytest.ini` (`asyncio_default_fixture_loop_scope = function`).
 - Сейчас в `tests/` **20 тестов** (5 файлов): `test_bot_controller.py`, `test_bot_processor.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`. Хранилища тестируются через `mongomock` без реального Mongo. Конкурентная неблокируемость проверяется в `TestBlockingWorkOffloaded` (`test_bot_processor.py`).
-- ⚠️ Текущее состояние: **3 теста падают** (не связаны с конкурентной обработкой, падали и до рефакторинга):
-  - `test_bot_controller` (2 шт.) — фикстура создаёт пустой `Update(update_id=1)`, у которого `event.event_type` бросает `UpdateTypeLookupError`;
-  - `test_bot_processor.py::TestSetErrorChatCommand::test_sets_current_chat_and_confirms` — `verify_token()` получает `token=None` (`UPDATE_JOKES_TOKEN` не задан в тестовом окружении) → `TypeError: find() argument 1 must be str, not None`.
-  Починить до мержа и вернуть зелёный прогон.
+- Текущее состояние: **зелёный прогон** — `20 passed`. Файлы фикстур: `tests/conftest.py` задаёт тестовые токены (`API_TOKEN`, `UPDATE_JOKES_TOKEN`), наименования сущностей MongoDB читаются из `entity_names.py` и от `.env` не зависят.
 - Настраивайте тесты в CI (прогон `pytest` до выкатки).
 
 ---

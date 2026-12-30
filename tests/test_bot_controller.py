@@ -1,6 +1,7 @@
 import pytest
 from aiogram import types
 from aiogram.types import ErrorEvent
+from datetime import datetime, timezone
 
 import application.telegram_bot.bot_controller as bc
 
@@ -18,7 +19,13 @@ class _FakeBot:
 
 
 def _make_event():
-    return ErrorEvent(update=types.Update(update_id=1), exception=_DummyError("boom"))
+    message = types.Message(
+        message_id=1,
+        date=datetime.now(timezone.utc),
+        chat=types.Chat(id=1, type="private"),
+        text="boom",
+    )
+    return ErrorEvent(update=types.Update(update_id=1, message=message), exception=_DummyError("boom"))
 
 
 class TestSendErrorToErrorChat:

@@ -110,7 +110,7 @@ class TestSetErrorChatCommand:
         fake_settings = _FakeSettingsRepository()
         _set_module_global("__settings_repository", fake_settings)
 
-        msg = _FakeMessage(text="/set_error_chat", from_user=_FakeUser(), chat=_FakeChat(id=777))
+        msg = _FakeMessage(text="/set_error_chat unit-test-token", from_user=_FakeUser(), chat=_FakeChat(id=777))
 
         answer = await bp.process_set_error_chat_command(msg)
 
