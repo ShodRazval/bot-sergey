@@ -4,7 +4,7 @@ from typing import TypedDict
 
 class User(TypedDict):
     user_id: str
-    stats: int
+    user_stat: int
     dick_length: float
     last_bigger_time: datetime
     ball_r: float

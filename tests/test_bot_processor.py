@@ -5,6 +5,7 @@ import pytest
 
 import application.telegram_bot.bot_processor as bp
 import application.telegram_bot.jokes_processor as jp
+from application.datasource.entity.user_data import User
 from application.flow.authorization_service import AuthorizationService
 from application.flow.handlers.foul_lang_handler import FoulLangHandler
 from application.flow.handlers.greet_handler import GreetHandler
@@ -163,29 +164,27 @@ class TestPrivateChatWithText:
 
 
 class _FakeUsersRepository:
-    def __init__(self, dick_length=0.0, ball_r=0.0, ball_l=0.0):
+    def __init__(self, dick_length=0.0, ball_r=0.0, ball_l=0.0, fuck_off_count=1):
         self.dick_length = dick_length
         self.last_bigger_time = None
         self.ball_r = ball_r
         self.ball_l = ball_l
+        self.fuck_off_count = fuck_off_count
 
     def fuck_off_inc(self, user_id):
         pass
 
-    def find_user(self, user_id):
-        return 1
-
-    def get_dick_length(self, user_id):
-        return self.dick_length
+    def get_user(self, user_id) -> User:
+        return {
+            "user_id": user_id,
+            "user_stat": self.fuck_off_count,
+            "dick_length": self.dick_length,
+            "ball_r": self.ball_r,
+            "ball_l": self.ball_l,
+        }
 
     def get_last_bigger_time(self, user_id):
         return self.last_bigger_time
-
-    def get_ball_r(self, user_id):
-        return self.ball_r
-
-    def get_ball_l(self, user_id):
-        return self.ball_l
 
     def update_dick_length(self, user_id, value):
         self.dick_length = value
@@ -256,19 +255,10 @@ class TestBlockingWorkOffloaded:
         release = threading.Event()
 
         class _BlockingUsersRepository:
-            def find_user(self, user_id):
+            def get_user(self, user_id):
                 loop.call_soon_threadsafe(entered.set)
                 assert release.wait(timeout=5)
-                return 3
-
-            def get_dick_length(self, user_id):
-                return 0.0
-
-            def get_ball_r(self, user_id):
-                return 0.0
-
-            def get_ball_l(self, user_id):
-                return 0.0
+                return {"user_stat": 3, "dick_length": 0.0, "ball_r": 0.0, "ball_l": 0.0}
 
         _set_module_global("__users_repository", _BlockingUsersRepository())
         msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())

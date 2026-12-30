@@ -8,21 +8,35 @@ class TestUserStatsRepository:
         db = mongomock.MongoClient()["test_db"]
         return UserStatsRepository(db)
 
-    def test_find_user_returns_zero_when_missing(self):
+    def test_get_user_none_when_missing(self):
         repo = self._make_repo()
 
-        count = repo.find_user("no_such_user")
+        assert repo.get_user("no_such_user") is None
 
-        assert count == 0
-
-    def test_find_user_returns_existing_count(self):
+    def test_get_user_returns_document(self):
         repo = self._make_repo()
         repo.fuck_off_inc("user_1")
-        repo.fuck_off_inc("user_1")
+        repo.update_dick_length("user_1", 5.0)
+        repo.update_balls("user_1", 8.0, 11.0)
 
-        count = repo.find_user("user_1")
+        user = repo.get_user("user_1")
 
-        assert count == 2
+        assert user is not None
+        assert user["user_stat"] == 1
+        assert user["dick_length"] == 5.0
+        assert user["ball_r"] == 8.0
+        assert user["ball_l"] == 11.0
+
+    def test_get_user_returns_doc_without_stats_field(self):
+        """Документ создан через /bigger или /balls (без поля stats) — поле просто отсутствует."""
+        repo = self._make_repo()
+        repo.update_dick_length("user_1", 5.0)
+
+        user = repo.get_user("user_1")
+
+        assert user is not None
+        assert "user_stat" not in user
+        assert user["dick_length"] == 5.0
 
     def test_dick_length_zero_when_missing(self):
         repo = self._make_repo()

@@ -16,11 +16,9 @@ class UserStatsRepository:
     def fuck_off_inc(self, user_id):
         self.__users_collection.update_one({UsersNames.USER_ID_FIELD: user_id}, {"$inc": {UsersNames.STATS_FIELD: 1}}, upsert=True)
 
-    def find_user(self, user_id):
-        user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
-        if user is None:
-            return 0
-        return user[UsersNames.STATS_FIELD]
+    def get_user(self, user_id) -> User | None:
+        """Возвращает документ пользователя одним запросом (или None, если его нет)."""
+        return self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
 
     def get_dick_length(self, user_id) -> float:
         user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})

@@ -105,10 +105,12 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
     user_name = get_user_first_name(msg)
     user_id = get_user_id(msg)
 
-    fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
-    dick_length = await asyncio.to_thread(__users_repository.get_dick_length, user_id)
-    ball_r = await asyncio.to_thread(__users_repository.get_ball_r, user_id)
-    ball_l = await asyncio.to_thread(__users_repository.get_ball_l, user_id)
+    user = await asyncio.to_thread(__users_repository.get_user, user_id)
+    user = user or {}
+    fuck_off_count = user.get('user_stat', 0)
+    dick_length = user.get('dick_length', 0.0)
+    ball_r = user.get('ball_r', 0.0)
+    ball_l = user.get('ball_l', 0.0)
     bot_answer.set_reply(
         f'{user_name}, сходило нахуй {fuck_off_count} {get_word_form(fuck_off_count)}!\n'
         f'Текущий размер: {dick_length:.1f} см\n'
