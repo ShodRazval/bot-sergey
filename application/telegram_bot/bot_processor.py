@@ -14,8 +14,8 @@ from application.flow.handler_chain import HandlerChain
 from application.flow.handlers.foul_lang_handler import FoulLangHandler
 from application.flow.handlers.greet_handler import GreetHandler
 from application.flow.handlers.joke_handler import JokeHandler
+from application.games.balls_service import BallsService, format_ball
 from application.games.bigger_service import BiggerService
-from application.games.balls_service import BallsService
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.message_utils import get_user_id, get_user_first_name, get_word_form
 
@@ -107,9 +107,12 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
 
     fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
     dick_length = await asyncio.to_thread(__users_repository.get_dick_length, user_id)
+    ball_r = await asyncio.to_thread(__users_repository.get_ball_r, user_id)
+    ball_l = await asyncio.to_thread(__users_repository.get_ball_l, user_id)
     bot_answer.set_reply(
         f'{user_name}, сходило нахуй {fuck_off_count} {get_word_form(fuck_off_count)}!\n'
-        f'Текущий размер: {dick_length:.1f} см'
+        f'Текущий размер: {dick_length:.1f} см\n'
+        f'Яйца: левое {format_ball(ball_l)} | правое {format_ball(ball_r)}'
     )
     if random.randint(1, 10) == 1:
         bot_answer.set_joke(f'\"сходило\" потому что гендерно нейтрально')

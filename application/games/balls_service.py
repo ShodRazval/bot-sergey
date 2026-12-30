@@ -14,6 +14,13 @@ class BallsResult:
     ball_l: float
 
 
+def format_ball(value: float) -> str:
+    """Форматирует размер яйца: ноль → «отсутствует», иначе значение в см."""
+    if value == 0.0:
+        return "отсутствует"
+    return f'{value:.1f} см'
+
+
 class BallsService(BaseGameService):
     """Игровая логика команды /balls.
 
@@ -59,7 +66,7 @@ class BallsService(BaseGameService):
             verb = "усохли"
         return (
             f'{user_name}, твои яйца {verb} на {result.delta:.1f} см\n'
-            f'Левое: {result.ball_l:.1f} см | Правое: {result.ball_r:.1f} см'
+            f'Левое: {format_ball(result.ball_l)} | Правое: {format_ball(result.ball_r)}'
         )
 
     def _small_offset(self) -> float:

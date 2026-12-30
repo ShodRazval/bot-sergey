@@ -163,9 +163,11 @@ class TestPrivateChatWithText:
 
 
 class _FakeUsersRepository:
-    def __init__(self, dick_length=0.0):
+    def __init__(self, dick_length=0.0, ball_r=0.0, ball_l=0.0):
         self.dick_length = dick_length
         self.last_bigger_time = None
+        self.ball_r = ball_r
+        self.ball_l = ball_l
 
     def fuck_off_inc(self, user_id):
         pass
@@ -178,6 +180,12 @@ class _FakeUsersRepository:
 
     def get_last_bigger_time(self, user_id):
         return self.last_bigger_time
+
+    def get_ball_r(self, user_id):
+        return self.ball_r
+
+    def get_ball_l(self, user_id):
+        return self.ball_l
 
     def update_dick_length(self, user_id, value):
         self.dick_length = value
@@ -254,6 +262,12 @@ class TestBlockingWorkOffloaded:
                 return 3
 
             def get_dick_length(self, user_id):
+                return 0.0
+
+            def get_ball_r(self, user_id):
+                return 0.0
+
+            def get_ball_l(self, user_id):
                 return 0.0
 
         _set_module_global("__users_repository", _BlockingUsersRepository())
@@ -535,8 +549,8 @@ class TestBallsCommand:
 
 class TestStatsCommand:
     @pytest.mark.asyncio
-    async def test_includes_current_dick_length(self, _reset_globals):
-        repo = _FakeUsersRepository(dick_length=12.5)
+    async def test_includes_current_values(self, _reset_globals):
+        repo = _FakeUsersRepository(dick_length=12.5, ball_r=8.0, ball_l=11.0)
         _set_module_global("__users_repository", repo)
         msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
 
@@ -545,6 +559,17 @@ class TestStatsCommand:
         assert answer.is_reply is True
         assert "сходило нахуй 1 раз!" in answer.reply_text
         assert "Текущий размер: 12.5 см" in answer.reply_text
+        assert "левое 11.0 см | правое 8.0 см" in answer.reply_text
+
+    @pytest.mark.asyncio
+    async def test_zero_ball_shows_absent(self, _reset_globals):
+        repo = _FakeUsersRepository(dick_length=12.5, ball_r=0.0, ball_l=0.0)
+        _set_module_global("__users_repository", repo)
+        msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
+
+        answer = await bp.process_stats_command(msg)
+
+        assert "левое отсутствует | правое отсутствует" in answer.reply_text
 
 
 class TestAddAdminCommand:

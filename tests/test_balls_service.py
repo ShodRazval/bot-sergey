@@ -117,4 +117,9 @@ class TestBallsServiceBuildMessage:
     def test_negative_delta(self):
         text = self._service().build_message("Тест", type("R", (), {"delta": -2.0, "ball_r": 0.0, "ball_l": 1.0})())
 
-        assert text == "Тест, твои яйца усохли на -2.0 см\nЛевое: 1.0 см | Правое: 0.0 см"
+        assert text == "Тест, твои яйца усохли на -2.0 см\nЛевое: 1.0 см | Правое: отсутствует"
+
+    def test_zero_ball_shows_absent(self):
+        text = self._service().build_message("Тест", type("R", (), {"delta": 3.0, "ball_r": 5.0, "ball_l": 0.0})())
+
+        assert text == "Тест, твои яйца подросли на 3.0 см\nЛевое: отсутствует | Правое: 5.0 см"
