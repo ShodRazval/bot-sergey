@@ -51,15 +51,12 @@ class BiggerService(BaseGameService):
         отрицательном — женский (Пизда/подросла). «Длинна/глубина» на второй
         строке выбирается по знаку итогового значения.
         """
-        if result.delta >= 0:
-            noun, verb = "Хуй", "подрос"
-        else:
-            noun, verb = "Пизда", "подросла"
 
         if result.length >= 0:
-            measure = "длинна"
+            noun, verb, measure = "Хуй", "подрос", "длинна"
         else:
-            measure = "глубина"
+            noun, verb, measure = "Пизда", "подросла", "глубина"
+
 
         return (
             f'{noun} {user_name} {verb} на {result.delta:.1f} см\n'

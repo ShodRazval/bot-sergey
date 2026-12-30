@@ -101,26 +101,27 @@ class TestBiggerServiceBuildMessage:
     def _service(self):
         return _make_repo_and_service()[1]
 
-    def test_positive_delta_uses_masculine_words(self):
+    def test_positive_total_uses_masculine_words(self):
         text = self._service().build_message(
             "Тест", BiggerResult(delta=25.0, length=40.0)
         )
 
         assert text == "Хуй Тест подрос на 25.0 см\nОбщая длинна: 40.0 см"
 
-    def test_negative_delta_uses_feminine_words(self):
+    def test_negative_total_uses_feminine_words(self):
         text = self._service().build_message(
             "Тест", BiggerResult(delta=-30.0, length=-10.0)
         )
 
         assert text == "Пизда Тест подросла на -30.0 см\nОбщая глубина: -10.0 см"
 
-    def test_negative_delta_positive_total(self):
+    def test_positive_total_overrides_negative_delta(self):
+        """Род слов определяется знаком итога, а не приращения."""
         text = self._service().build_message(
             "Тест", BiggerResult(delta=-5.0, length=15.0)
         )
 
-        assert text == "Пизда Тест подросла на -5.0 см\nОбщая длинна: 15.0 см"
+        assert text == "Хуй Тест подрос на -5.0 см\nОбщая длинна: 15.0 см"
 
 
 class TestBiggerServiceHandle:
