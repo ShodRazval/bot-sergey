@@ -2,7 +2,7 @@ services:
   mongodb_db:
     container_name: sergey_mongodb
     restart: always
-    image: mongo:7.0
+    image: mongo:latest
     volumes:
       - ./docker_data/db:/data/db
       - ./mongo:/docker-entrypoint-initdb.d
