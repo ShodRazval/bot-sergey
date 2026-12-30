@@ -1,3 +1,6 @@
+import asyncio
+import threading
+
 import pytest
 
 import application.telegram_bot.bot_processor as bp
@@ -128,3 +131,75 @@ class TestSetErrorChatCommand:
         _set_module_global("__settings_repository", _FakeSettingsRepository())
 
         assert bp.get_error_chat_id() == 0
+
+
+class TestBlockingWorkOffloaded:
+    """Блокирующие вызовы (pymongo, флоу) должны выполняться в рабочих потоках,
+    не блокируя event loop: пока такой вызов «завис», другие корутины должны работать."""
+
+    @pytest.mark.asyncio
+    async def test_stats_command_blocking_repo_does_not_block_event_loop(self, _reset_globals):
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+
+        class _BlockingUsersRepository:
+            def find_user(self, user_id):
+                loop.call_soon_threadsafe(entered.set)
+                assert release.wait(timeout=5)
+                return 3
+
+        _set_module_global("__users_repository", _BlockingUsersRepository())
+        msg = _FakeMessage(text="/stats", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
+
+        handler_task = asyncio.create_task(bp.process_stats_command(msg))
+
+        # Дожидаемся, пока блокирующий repo-вызов ушёл в рабочий поток.
+        await asyncio.wait_for(entered.wait(), timeout=5)
+
+        # Пока рабочий поток заблокирован, loop свободен — другая корутина выполняется.
+        probe_done = asyncio.Event()
+
+        async def probe():
+            probe_done.set()
+
+        await probe()
+        assert probe_done.is_set()
+
+        release.set()
+        answer = await handler_task
+        assert answer.is_reply is True
+        assert "3" in answer.reply_text
+
+    @pytest.mark.asyncio
+    async def test_public_chat_flow_runs_in_worker_thread(self, _reset_globals):
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+
+        class _BlockingFlow:
+            def handle(self, msg):
+                loop.call_soon_threadsafe(entered.set)
+                assert release.wait(timeout=5)
+                answer = BotAnswer()
+                answer.set_reply("ответ")
+                return answer
+
+        _set_module_global("__flow_service", _BlockingFlow())
+        msg = _FakeMessage(text="привет серёж", from_user=_FakeUser(), chat=_FakeChat(type="group"))
+
+        handler_task = asyncio.create_task(bp.process_public_chat_message(msg))
+
+        await asyncio.wait_for(entered.wait(), timeout=5)
+
+        probe_done = asyncio.Event()
+
+        async def probe():
+            probe_done.set()
+
+        await probe()
+        assert probe_done.is_set()
+
+        release.set()
+        answer = await handler_task
+        assert answer.is_reply is True

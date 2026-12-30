@@ -1,8 +1,7 @@
-import os
-
 from pymongo.collection import Collection
 
 from application.datasource.entity.words_data import Words
+from application.datasource.entity_names import WordsNames
 
 
 
@@ -14,19 +13,10 @@ __my_name = ['серж', 'серг', 'serg', 'сереж', 'серёж', 'сер
 
 
 class WordsRepository:
-    __words_collection_name = os.environ.get('MONGO_JOKE_TRIGGERS_COLLECTION_NAME')
-
-    # dictionary collcetion fields names
-    __grop_field = os.environ.get('GROUP_FIELD_NAME')
-    __triggers_field = os.environ.get('TRIGGERS_FIELD_NAME')
-    __jokes_grope = os.environ.get('JOKE_TRIGGER_GROPE')
-    __greetings_grope = os.environ.get('GREETINGS_TRIGGER_GROPE')
-    __foul_lang_grope = os.environ.get('FOUL_LANG_TRIGGER_GROPE')
-
     __trigger_words_collection: Collection[Words]
 
     def __init__(self, mongo_connection):
-        self.__trigger_words_collection = mongo_connection[self.__words_collection_name]
+        self.__trigger_words_collection = mongo_connection[WordsNames.COLLECTION]
         self.update_joke_triggers(init_joke_trigers)
         self.update_greetings_triggers(init_greet_trigers)
         self.update_foul_triggers(init_foul_lang_trigers)
@@ -34,36 +24,36 @@ class WordsRepository:
         # self.__foul_lang_collection = mongo_connection[self.__foul_lang_collection_name]
 
     def get_greet_triggers(self) -> list:
-        return self.__trigger_words_collection.find_one({self.__grop_field: self.__greetings_grope})[self.__greetings_grope]
+        return self.__trigger_words_collection.find_one({WordsNames.GROUP_FIELD: WordsNames.GREETINGS_GROUP})[WordsNames.GREETINGS_GROUP]
 
     def get_foul_triggers(self) -> list:
-        return self.__trigger_words_collection.find_one({self.__grop_field: self.__foul_lang_grope})[self.__foul_lang_grope]
+        return self.__trigger_words_collection.find_one({WordsNames.GROUP_FIELD: WordsNames.FOUL_LANG_GROUP})[WordsNames.FOUL_LANG_GROUP]
 
     def get_joke_triggers(self) -> list:
-        return self.__trigger_words_collection.find_one({self.__grop_field: self.__jokes_grope})[self.__jokes_grope]
+        return self.__trigger_words_collection.find_one({WordsNames.GROUP_FIELD: WordsNames.JOKE_TRIGGERS_GROUP})[WordsNames.JOKE_TRIGGERS_GROUP]
         # triggers = self.__joke_trigger_collection.find()
         # return triggers[self.__foul_lang_collection_name]
 
     def update_joke_triggers(self, data: list):
-        json_data = data_to_document(self.__jokes_grope, data)
+        json_data = data_to_document(WordsNames.JOKE_TRIGGERS_GROUP, data)
         self.__trigger_words_collection.update_one(
-            {self.__grop_field: self.__jokes_grope},
+            {WordsNames.GROUP_FIELD: WordsNames.JOKE_TRIGGERS_GROUP},
             json_data,
             upsert=True
         )
 
     def update_greetings_triggers(self, data: list):
-        json_data = data_to_document(self.__greetings_grope, data)
+        json_data = data_to_document(WordsNames.GREETINGS_GROUP, data)
         self.__trigger_words_collection.update_one(
-            {self.__grop_field: self.__greetings_grope},
+            {WordsNames.GROUP_FIELD: WordsNames.GREETINGS_GROUP},
             json_data,
             upsert=True
         )
 
     def update_foul_triggers(self, data: list):
-        json_data = data_to_document(self.__foul_lang_grope, data)
+        json_data = data_to_document(WordsNames.FOUL_LANG_GROUP, data)
         self.__trigger_words_collection.update_one(
-            {self.__grop_field: self.__foul_lang_grope},
+            {WordsNames.GROUP_FIELD: WordsNames.FOUL_LANG_GROUP},
             json_data,
             upsert=True
         )

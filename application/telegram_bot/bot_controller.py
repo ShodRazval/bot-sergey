@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -62,14 +63,14 @@ async def errors_handler(event: ErrorEvent):
 
 
 async def _send_error_to_error_chat(event: ErrorEvent):
-    error_chat_id = get_error_chat_id()
+    error_chat_id = await asyncio.to_thread(get_error_chat_id)
     if not error_chat_id:
         return
 
     error_text = (
         f"⚠️ Ошибка в боте:\n"
         f"{type(event.exception).__name__}: {event.exception}\n\n"
-        f"Update: {event.update}"
+        f"Update type: {event.update.event_type}"
     )
     try:
         await __bot.send_message(chat_id=error_chat_id, text=error_text[:4096])

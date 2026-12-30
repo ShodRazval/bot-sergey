@@ -1,3 +1,4 @@
+import asyncio
 import os
 import random
 from datetime import datetime
@@ -54,7 +55,7 @@ def init_processor(jokes_repository,
 
 async def process_public_chat_message(msg: types.Message) -> BotAnswer:
     global __flow_service
-    return __flow_service.handle(msg)
+    return await asyncio.to_thread(__flow_service.handle, msg)
 
 
 async def process_private_chat_message(msg: types.Message) -> BotAnswer:
@@ -65,13 +66,14 @@ async def process_private_chat_message(msg: types.Message) -> BotAnswer:
     user_first_name = get_user_first_name(msg)
 
     if any(word in msg.text.lower() for word in foul_lang_triggers):
-        __users_repository.fuck_off_inc(get_user_id(msg))
+        await asyncio.to_thread(__users_repository.fuck_off_inc, get_user_id(msg))
         bot_answer.set_reply(f'Пошел нахуй, {user_first_name}!')
         return bot_answer
     if any(word in msg.text.lower() for word in greet_triggers):
         bot_answer.set_reply(f'Здарова, {user_first_name}!')
     if any(word in msg.text.lower() for word in joke_triggers):
-        bot_answer.set_joke(__joke_repository.get_random_joke())
+        joke_text = await asyncio.to_thread(__joke_repository.get_random_joke)
+        bot_answer.set_joke(joke_text)
     return bot_answer
 
 
@@ -80,14 +82,14 @@ async def process_start_command(msg: types.Message) -> BotAnswer:
     user_name = get_user_first_name(msg)
     user_id = get_user_id(msg)
 
-    __users_repository.fuck_off_inc(user_id)
+    await asyncio.to_thread(__users_repository.fuck_off_inc, user_id)
     bot_answer.set_reply(f'Отъебись, {user_name}!')
     return bot_answer
 
 
 async def process_setting_info_command(msg: types.Message) -> BotAnswer:
     global __flow_service
-    return __flow_service.get_current_flow(msg)
+    return await asyncio.to_thread(__flow_service.get_current_flow, msg)
 
 
 async def process_stats_command(msg: types.Message) -> BotAnswer:
@@ -95,7 +97,7 @@ async def process_stats_command(msg: types.Message) -> BotAnswer:
     user_name = get_user_first_name(msg)
     user_id = get_user_id(msg)
 
-    fuck_off_count = __users_repository.find_user(user_id)
+    fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
     bot_answer.set_reply(f'{user_name}, сходило нахуй {fuck_off_count} {get_word_form(fuck_off_count)}!')
     if random.randint(1, 10) == 1:
         bot_answer.set_joke(f'\"сходило\" потому что гендерно нейтрально')
@@ -108,7 +110,7 @@ async def process_set_error_chat_command(msg: types.Message) -> BotAnswer:
         bot_answer.set_reply("Твой батя пидор, сынок")
     else:
         chat_id = msg.chat.id
-        __settings_repository.set_error_chat_id(chat_id)
+        await asyncio.to_thread(__settings_repository.set_error_chat_id, chat_id)
         bot_answer.set_reply(f'Логи ошибок буду отправлять в этот чат (id: {chat_id})')
     return bot_answer
 
@@ -125,8 +127,8 @@ async def process_new_jokes(msg: types.Message, bot: Bot) -> BotAnswer:
     else:
         if is_supported_file_extension(msg.document.file_name):
             file = await bot.download(file=msg.document.file_id)
-            jokes = parse_html_jokes(file)
-            unprocessed_count = __joke_repository.insert_jokes_dataset(jokes)
+            jokes = await asyncio.to_thread(parse_html_jokes, file)
+            unprocessed_count = await asyncio.to_thread(__joke_repository.insert_jokes_dataset, jokes)
             bot_answer.set_reply(f'Не получилось добавить {unprocessed_count} из {len(jokes)}')
 
     return bot_answer

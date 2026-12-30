@@ -32,6 +32,16 @@ beautifulsoup4==4.11.1
 
 aiogram 3.x тянет транзитивные зависимости автоматически (aiohttp 3.14+, pydantic 2, aiofiles) — перечислять их вручную не нужно.
 
+### Dev-зависимости (`requirements-dev.txt`)
+
+```text
+pytest==9.2.0
+pytest-asyncio==1.5.0
+mongomock==4.3.0
+```
+
+Тесты пишутся на `pytest` + `pytest-asyncio` (асинхронные хэндлеры), хранилища тестируются на `mongomock` (без реального Mongo). Asyncio-фикстуры настроены в `pytest.ini` (`asyncio_default_fixture_loop_scope = function`).
+
 ---
 
 ## 1. Структура проекта
@@ -49,6 +59,7 @@ application/
   datasource/                    # доступ к данным (repositories, entities, migrations)
     migrations/
     entity/
+    entity_names.py               # наименования коллекций/полей/индексов (единое место)
     repositories/
 ```
 
@@ -102,6 +113,55 @@ class Settings:
 
 Для долгих задач не блокируйте хэндлер на минуты — отвечайте пользователю «обрабатываю…», а результат отправляйте позже (фоновой задачей, см. раздел 6).
 
+### Конкурентная обработка запросов: подход `asyncio.to_thread`
+
+**Модель aiogram.** Каждый входящий апдейт обрабатывается в собственной корутине-таске на **одном** event loop. «Параллельность» внутри asyncio достигается только в точках `await` — настоящих потоков нет. Поэтому любой **синхронный блокирующий** код, выполненный напрямую в хэндлере, на время своей работы «замораживает» весь бот: пока один запрос читает БД или парсит HTML, остальные не отвечают.
+
+**Проблема в проекте.** Используется синхронный `pymongo` и парсинг на `beautifulsoup4`. До рефакторинга обращения к репозиториям и `parse_html_jokes()` вызывались синхронно прямо внутри async-хэндлеров — без единого `await`, поэтому запросы сериализовались и блокировали loop.
+
+**Решение — вынос блокирующей работы в пул потоков через `asyncio.to_thread()`** (`application/telegram_bot/bot_processor.py`, `bot_controller.py`):
+
+```python
+# вместо блокирующего вызова в loop
+fuck_off_count = await asyncio.to_thread(__users_repository.find_user, user_id)
+```
+
+`asyncio.to_thread()` выполняет функцию в дефолтном `ThreadPoolExecutor` и возвращает результат в loop по завершении. Пока функция работает в потоке, loop свободен и продолжает обслуживать другие апдейты — именно это даёт конкурентную обработку нескольких запросов.
+
+**Что именно вынесено в поток:**
+
+| Вызов | Файл |
+|---|---|
+| `flow_service.handle(msg)` — весь флоу публичных сообщений | `bot_processor.py` |
+| `flow_service.get_current_flow(msg)` | `bot_processor.py` |
+| `fuck_off_inc()`, `find_user()` (статистика) | `bot_processor.py` |
+| `get_random_joke()` | `bot_processor.py` |
+| `set_error_chat_id()` | `bot_processor.py` |
+| `parse_html_jokes()` + `insert_jokes_dataset()` (тяжёлый парсинг) | `bot_processor.py` |
+| `get_error_chat_id()` | `bot_controller.py` |
+
+Асинхронные операции (`bot.download`, `msg.answer`, `bot.send_message`) остаются `await` — их в поток выносить не нужно.
+
+**Границы ответственности (важно):**
+- **Репозитории и флоу остаются синхронными** — это слой данных/бизнес-логики, он нагружается на старте до запуска loop. Асинхронность сосредоточена **только на границе Telegram** (processor/controller), где и должна быть.
+- Не «растаскивайте» `asyncio.to_thread` по репозиториям — если он понадобится внутри них, выносите синхронную функцию целиком одним вызовом, а не разбрызгивайте по строчкам.
+- Тесты, доказывающие неблокируемость, — `tests/test_bot_processor.py::TestBlockingWorkOffloaded`: «зависают» в рабочем потоке, пока loop выполняет другие корутины.
+
+**Подводные камни:**
+- **GIL:** потоки не дают CPU-параллелизма. Парсинг `beautifulsoup` — CPU-bound: в потоке он не ускорится, но освободит loop, что и требуется. Для по-настоящему тяжёлых вычислений используйте `ProcessPoolExecutor`, а не поток.
+- Дефолтный `ThreadPoolExecutor` ограничен ~`min(32, cpu+4)` потоками — при всплеске трафика они будут разделяться между запросами.
+- **Из потока нельзя `await`.** Для «перекидывания» результата/сигнала обратно в loop используйте `loop.call_soon_threadsafe(...)` / `asyncio.run_coroutine_threadsafe(...)`, а не `asyncio.run()` в потоке.
+- `pymongo.MongoClient` потокобезопасен для независимых операций — один клиент можно смело делить между потоками.
+
+**Альтернатива на будущее:** переход на асинхронный драйвер **`motor`** убрал бы ручные `to_thread` в репозиториях, но это отдельный рефакторинг слоя данных — делать его только при реальной задаче.
+
+### Актуальные команды бота (`bot_controller.py`)
+
+- `/stats` — статистика пользователя.
+- `/settings_info` — информация о настройках.
+- `/set_error_chat` — задать чат для отправки ошибок (используется глобальным `errors_handler`).
+- `/add_new_jokes` — загрузка анекдотов из документа (`F.document`).
+
 ---
 
 ## 4. Работа с MongoDB
@@ -114,6 +174,14 @@ class Settings:
 - Миграции выносите в `datasource/migrations` и применяйте при старте приложения (идентификация по номеру/версии), а не вручную.
 - Индексируйте поля, по которым фильтруете/сортируете (в `init_mongo_database.py` задайте `create_index(...)`).
 - Всегда обрабатывайте ошибки БД (`pymongo.errors.ConnectionFailure`, `DuplicateKeyError`) и логируйте их.
+
+### Наименования сущностей — в одном месте, без `.env`
+
+Имена коллекций, полей и индексов MongoDB зафиксированы в коде в едином модуле **`application/datasource/entity_names.py`** (константы, сгруппированные по сущностям: `UsersNames`, `JokesNames`, `WordsNames`, `SettingsNames`). Их **не** читают из `.env` — это наименования схемы, они не меняются между окружениями.
+
+- Репозитории (`application/datasource/repositories/*.py`) и миграции (`migrations/init_mongo_database.py`) импортируют константы из `entity_names.py` вместо `os.environ.get(...)`.
+- Меняйте имя коллекции/поля только в одном месте — `entity_names.py`. Не хардкодьте строки коллекций в хэндлерах/репозиториях.
+- В `.env` остаются только параметры **подключения** (`MONGO_DATABASE_NAME`, `MONGO_HOST`, `MONGO_PORT`, `MONGO_DB_USERNAME`, `MONGO_DB_PASSWORD`) и токены — они специфичны для окружения.
 
 ---
 
@@ -143,13 +211,19 @@ class Settings:
 - Для хэндлеров используйте подмену `Dispatcher`/моков aiogram.
 - Репозитории тестируйте против тестового Mongo (например, `mongomock` для лёгких тестов или реальный контейнер в CI).
 - Не тестируйте реализацию библиотек — тестируйте своё поведение.
-- Запуск: `pytest` + покрытие (`pytest --cov`). Настраивайте тесты в CI. **Сейчас в проекте тестов нет** — добавьте хотя бы минимальный набор.
+- Запуск: `.venv/bin/python -m pytest -q` (или `pytest`). Dev-зависимости в `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `mongomock`); asyncio-фикстуры настроены в `pytest.ini` (`asyncio_default_fixture_loop_scope = function`).
+- Сейчас в `tests/` **20 тестов** (5 файлов): `test_bot_controller.py`, `test_bot_processor.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`. Хранилища тестируются через `mongomock` без реального Mongo. Конкурентная неблокируемость проверяется в `TestBlockingWorkOffloaded` (`test_bot_processor.py`).
+- ⚠️ Текущее состояние: **3 теста падают** (не связаны с конкурентной обработкой, падали и до рефакторинга):
+  - `test_bot_controller` (2 шт.) — фикстура создаёт пустой `Update(update_id=1)`, у которого `event.event_type` бросает `UpdateTypeLookupError`;
+  - `test_bot_processor.py::TestSetErrorChatCommand::test_sets_current_chat_and_confirms` — `verify_token()` получает `token=None` (`UPDATE_JOKES_TOKEN` не задан в тестовом окружении) → `TypeError: find() argument 1 must be str, not None`.
+  Починить до мержа и вернуть зелёный прогон.
+- Настраивайте тесты в CI (прогон `pytest` до выкатки).
 
 ---
 
 ## 8. Docker и деплой
 
-- Фиксируйте версии базовых образов и зависимостей (не `latest`). Сейчас `mongo:7.0` и `python:3.15` — зафиксированы.
+- Фиксируйте версии базовых образов и зависимостей (не `latest`). Сейчас `python:3.15` (Dockerfile) и `mongo:7.0` (docker-compose) — зафиксированы.
 - **Python 3.15 — максимальная рабочая версия** для текущего стека (aiogram 3.34.0 + aiohttp 3.14). При обновлении проверите совместимость зависимостей.
 - Не запускайте бота от root; создавайте отдельного пользователя в контейнере.
 - Пин-версии зависимостей в `requirements.txt` (или лучше `pip-tools` / `poetry`) — воспроизводимые сборки.
@@ -183,7 +257,7 @@ class Settings:
 ## Чек-лист перед мержем
 
 - [ ] Секреты не в коде и не в коммитах
-- [ ] Хэндлеры не блокируют event loop (синхронный pymongo — через run_in_executor или motor)
+- [ ] Хэндлеры не блокируют event loop (синхронный pymongo — через `asyncio.to_thread` / `run_in_executor`, либо motor)
 - [ ] БД только через репозитории, клиент переиспользуется
 - [ ] Ошибки логируются (глобальный errors_handler)
 - [ ] requirements.txt содержит только используемые зависимости
