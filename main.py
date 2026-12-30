@@ -6,6 +6,7 @@ from application.flow.authorization_service import AuthorizationService
 from application.flow.config import init_flow_context, create_public_chain
 from application.flow.jokes_processing_service import JokesProcessingService
 from application.games.bigger_service import BiggerService
+from application.games.balls_service import BallsService
 from application.telegram_bot.bot_controller import run_bot
 from application.telegram_bot.bot_processor import init_processor
 from application.telegram_bot.jokes_processor import init_jokes_processor
@@ -23,6 +24,7 @@ def main():
         os.environ.get('UPDATE_JOKES_TOKEN'),
     )
     bigger_service = BiggerService(repositories.get_users_repository())
+    balls_service = BallsService(repositories.get_users_repository())
 
     init_processor(
         repositories.get_jokes_repository(),
@@ -31,7 +33,8 @@ def main():
         repositories.get_settings_repository(),
         create_public_chain(),
         authorization_service,
-        bigger_service
+        bigger_service,
+        balls_service
     )
     init_jokes_processor(jokes_processing_service)
 

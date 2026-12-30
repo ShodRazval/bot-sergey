@@ -46,4 +46,35 @@ class UserStatsRepository:
             return None
         return user[UsersNames.LAST_BIGGER_FIELD]
 
+    def get_ball_r(self, user_id) -> float:
+        return self._get_ball(user_id, UsersNames.BALL_R_FIELD)
+
+    def get_ball_l(self, user_id) -> float:
+        return self._get_ball(user_id, UsersNames.BALL_L_FIELD)
+
+    def _get_ball(self, user_id, field: str) -> float:
+        user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
+        if user is None or field not in user:
+            return 0.0
+        return user[field]
+
+    def update_balls(self, user_id, ball_r: float, ball_l: float):
+        self.__users_collection.update_one(
+            {UsersNames.USER_ID_FIELD: user_id},
+            {
+                "$set": {
+                    UsersNames.BALL_R_FIELD: ball_r,
+                    UsersNames.BALL_L_FIELD: ball_l,
+                    UsersNames.LAST_BALLS_FIELD: datetime.now(),
+                }
+            },
+            upsert=True,
+        )
+
+    def get_last_balls_time(self, user_id) -> datetime | None:
+        user = self.__users_collection.find_one({UsersNames.USER_ID_FIELD: user_id})
+        if user is None or UsersNames.LAST_BALLS_FIELD not in user:
+            return None
+        return user[UsersNames.LAST_BALLS_FIELD]
+
 

@@ -73,6 +73,7 @@ def _reset_globals():
     _set_module_global("__public_handler_chain", None)
     _set_module_global("__private_handler_chain", None)
     _set_module_global("__bigger_service", None)
+    _set_module_global("__balls_service", None)
     yield
 
 
@@ -514,6 +515,22 @@ class TestBiggerCommand:
 
         assert answer.is_reply is True
         assert answer.reply_text == "Тест: handled"
+
+
+class TestBallsCommand:
+    @pytest.mark.asyncio
+    async def test_delegates_to_service_handle(self, _reset_globals):
+        class _FakeBallsService:
+            def handle(self, user_id, user_name):
+                return f"{user_name}: balls handled"
+
+        _set_module_global("__balls_service", _FakeBallsService())
+        msg = _FakeMessage(text="/balls", from_user=_FakeUser(first_name="Тест"), chat=_FakeChat())
+
+        answer = await bp.process_balls_command(msg)
+
+        assert answer.is_reply is True
+        assert answer.reply_text == "Тест: balls handled"
 
 
 class TestStatsCommand:

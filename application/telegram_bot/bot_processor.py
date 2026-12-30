@@ -15,6 +15,7 @@ from application.flow.handlers.foul_lang_handler import FoulLangHandler
 from application.flow.handlers.greet_handler import GreetHandler
 from application.flow.handlers.joke_handler import JokeHandler
 from application.games.bigger_service import BiggerService
+from application.games.balls_service import BallsService
 from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.message_utils import get_user_id, get_user_first_name, get_word_form
 
@@ -24,6 +25,7 @@ __words_repository: WordsRepository
 __settings_repository: SettingsRepository
 __authorization_service: AuthorizationService
 __bigger_service: BiggerService
+__balls_service: BallsService
 
 last_time_joke = datetime.now()
 
@@ -40,9 +42,11 @@ def init_processor(jokes_repository,
                    settings_repository,
                    public_handler_chain,
                    authorization_service,
-                   bigger_service):
+                   bigger_service,
+                   balls_service):
     global __joke_repository, __users_repository, __words_repository, __settings_repository
     global __authorization_service, __public_handler_chain, __private_handler_chain, __bigger_service
+    global __balls_service
     __joke_repository = jokes_repository
     __users_repository = users_repository
     __words_repository = words_repository
@@ -50,6 +54,7 @@ def init_processor(jokes_repository,
     __public_handler_chain = public_handler_chain
     __authorization_service = authorization_service
     __bigger_service = bigger_service
+    __balls_service = balls_service
 
     __private_handler_chain = HandlerChain([
         FoulLangHandler(users_repository, __words_repository.get_foul_triggers()),
@@ -116,6 +121,14 @@ async def process_bigger_command(msg: types.Message) -> BotAnswer:
     user_name = get_user_first_name(msg)
     user_id = get_user_id(msg)
     bot_answer.set_reply(await asyncio.to_thread(__bigger_service.handle, user_id, user_name))
+    return bot_answer
+
+
+async def process_balls_command(msg: types.Message) -> BotAnswer:
+    bot_answer = BotAnswer()
+    user_name = get_user_first_name(msg)
+    user_id = get_user_id(msg)
+    bot_answer.set_reply(await asyncio.to_thread(__balls_service.handle, user_id, user_name))
     return bot_answer
 
 

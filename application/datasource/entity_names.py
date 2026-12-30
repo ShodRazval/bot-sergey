@@ -11,6 +11,9 @@ class UsersNames:
     STATS_FIELD: str = "user_stat"
     DICK_LENGTH_FIELD: str = "dick_length"
     LAST_BIGGER_FIELD: str = "last_bigger_time"
+    BALL_R_FIELD: str = "ball_r"
+    BALL_L_FIELD: str = "ball_l"
+    LAST_BALLS_FIELD: str = "last_balls_time"
     USER_ID_INDEX: str = "user_id_index"
 
 

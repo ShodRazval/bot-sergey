@@ -10,7 +10,8 @@ from application.telegram_bot.bot_dto import BotAnswer
 from application.telegram_bot.authorization_middleware import AuthorizationMiddleware
 from application.telegram_bot.bot_processor import process_private_chat_message, process_public_chat_message, \
     process_start_command, process_stats_command, process_setting_info_command, \
-    process_set_error_chat_command, process_add_admin_command, process_bigger_command, get_error_chat_id
+    process_set_error_chat_command, process_add_admin_command, process_bigger_command, \
+    process_balls_command, get_error_chat_id
 from application.telegram_bot.jokes_processor import process_new_jokes
 
 __bot_token = os.environ.get('API_TOKEN')
@@ -37,6 +38,11 @@ async def stats_command(msg: Message):
 @dp.message(Command('bigger'))
 async def bigger_command(msg: Message):
     await reply(msg=msg, answer=await process_bigger_command(msg=msg))
+
+
+@dp.message(Command('balls'))
+async def balls_command(msg: Message):
+    await reply(msg=msg, answer=await process_balls_command(msg=msg))
 
 
 @dp.message(Command('settings_info'))
