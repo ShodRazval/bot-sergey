@@ -11,6 +11,7 @@ from application.telegram_bot.authorization_middleware import AuthorizationMiddl
 from application.telegram_bot.bot_processor import process_private_chat_message, process_public_chat_message, \
     process_start_command, process_stats_command, process_bigger_command, \
     process_balls_command
+from application.telegram_bot.konkurs_controller import register_konkurs_commands
 from application.telegram_bot.system_controller import register_system_commands
 from application.telegram_bot.system_processor import get_error_chat_id
 
@@ -24,6 +25,8 @@ dp.message.middleware(AuthorizationMiddleware())
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger('serega')
 
+register_system_commands(dp, __bot)
+register_konkurs_commands(dp, __bot)
 
 @dp.message(CommandStart())
 async def start_command(msg: Message):
@@ -43,10 +46,6 @@ async def bigger_command(msg: Message):
 @dp.message(Command('balls'))
 async def balls_command(msg: Message):
     await reply(msg, await process_balls_command(msg=msg), __bot)
-
-
-register_system_commands(dp, __bot)
-
 
 @dp.message(F.chat.type == "private")
 async def private_chat_message(msg: Message):

@@ -21,9 +21,14 @@ def format_bytes(size: int) -> str:
 
 
 def get_user_first_name(message):
-    user_name = message.from_user.first_name
+    return get_user_first_name_from_user(message.from_user)
+
+
+def get_user_first_name_from_user(user) -> str:
+    """Имя пользователя напрямую из объекта user (без message)."""
+    user_name = getattr(user, "first_name", None)
     if user_name is None:
-        user_name = message.from_user.username
+        user_name = getattr(user, "username", None)
     return user_name
 
 
@@ -37,7 +42,11 @@ def get_user_id(message):
     Использует Telegram-идентификатор, username, имя и фамилию, чтобы идентификатор
     был менее предсказуемым, чем голый user.id.
     """
-    user = message.from_user
+    return get_user_id_from_user(message.from_user)
+
+
+def get_user_id_from_user(user) -> str:
+    """Стабильный идентификатор пользователя напрямую из объекта user (без message)."""
     parts = [
         getattr(user, "id", ""),
         getattr(user, "username", ""),

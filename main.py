@@ -7,9 +7,11 @@ from application.flow.config import init_flow_context, create_public_chain
 from application.flow.jokes_processing_service import JokesProcessingService
 from application.games.bigger_service import BiggerService
 from application.games.balls_service import BallsService
+from application.games.konkurs_service import KonkursService
 from application.telegram_bot.bot_controller import run_bot
 from application.telegram_bot.bot_processor import init_processor
 from application.telegram_bot.jokes_processor import init_jokes_processor
+from application.telegram_bot.konkurs_processor import init_konkurs_processor
 from application.telegram_bot.system_processor import init_system_processor
 
 
@@ -44,6 +46,8 @@ def main():
         public_chain,
     )
     init_jokes_processor(jokes_processing_service)
+
+    init_konkurs_processor(KonkursService())
 
     # Start bot
     run_bot()
