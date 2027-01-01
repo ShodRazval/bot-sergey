@@ -17,6 +17,7 @@ RESULT_TEMPLATE = "🏆 Долбаёб дня: {name}!"
 DRAW_WITHOUT_PARTICIPANTS = "Никто не участвовал — разыграть нечего."
 NOT_FOUND = "Розыгрыш не найден (бот мог перезапуститься)."
 FINISHED_ANSWER = "Конкурс завершён"
+ALREADY_REGISTERED = "Вы уже участвуете в розыгрыше"
 
 # Кнопки.
 JOIN_LABEL = "Участвовать"
@@ -54,6 +55,15 @@ def _format_participants(names: list[str]) -> str:
         return NO_PARTICIPANTS
     lines = [f"{i + 1}. {name}" for i, name in enumerate(names)]
     return PARTICIPANTS_LABEL + "\n" + "\n".join(lines)
+
+
+def _format_winner(winner: dict) -> str:
+    """Имя победителя с тегом @username, если он задан."""
+    name = winner["name"]
+    username = winner.get("username")
+    if username:
+        return f"{name} (@{username})"
+    return name
 
 
 def _raffle_id_from_callback(data: str) -> int | None:
@@ -103,9 +113,16 @@ async def process_konkurs_join(callback: CallbackQuery, bot: Bot) -> None:
     user = callback.from_user
     user_id = get_user_id_from_user(user)
     name = get_user_first_name_from_user(user) or str(getattr(user, "id", ""))
-    names = __konkurs_service.join(raffle_id, user_id, name)
+    username = getattr(user, "username", None)
+    added, names = __konkurs_service.join(raffle_id, user_id, name, username)
     if names is None:
         await callback.answer(NOT_FOUND)
+        return
+
+    # Повторное нажатие того же участника не меняет список — не редактируем
+    # сообщение, иначе Telegram вернёт «message is not modified».
+    if not added:
+        await callback.answer(ALREADY_REGISTERED)
         return
 
     await callback.message.edit_text(
@@ -129,7 +146,7 @@ async def process_konkurs_draw(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer()
         return
 
-    await callback.message.edit_text(RESULT_TEMPLATE.format(name=winner), reply_markup=None)
+    await callback.message.edit_text(RESULT_TEMPLATE.format(name=_format_winner(winner)), reply_markup=None)
     await callback.answer()
 
 
@@ -144,5 +161,5 @@ async def _auto_close(raffle_id: int, chat_id: int, message_id: int, bot: Bot) -
         return
 
     winner = __konkurs_service.draw(raffle_id)
-    text = RESULT_TEMPLATE.format(name=winner) if winner else f"{HEADER}\n{DRAW_WITHOUT_PARTICIPANTS}"
+    text = RESULT_TEMPLATE.format(name=_format_winner(winner)) if winner else f"{HEADER}\n{DRAW_WITHOUT_PARTICIPANTS}"
     await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text)

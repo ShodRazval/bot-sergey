@@ -138,6 +138,8 @@ class TestKonkursJoin:
             message=editable,
         )
         await kp.process_konkurs_join(first, bot)
+        first_edit = editable.edited_text
+        assert editable.edited_text.count("Антон") == 1
 
         second = _FakeCallbackQuery(
             data="konkurs:join:42",
@@ -146,7 +148,11 @@ class TestKonkursJoin:
         )
         await kp.process_konkurs_join(second, bot)
 
+        # Повторное нажатие не редактирует сообщение (не было бы «message is not modified»),
+        # а только отвечает пользователю.
+        assert editable.edited_text == first_edit
         assert editable.edited_text.count("Антон") == 1
+        assert second.answers == [("Вы уже участвуете в розыгрыше", False)]
 
     @pytest.mark.asyncio
     async def test_join_unknown_raffle_answers_not_found(self, _reset_processor):
@@ -176,7 +182,7 @@ class TestKonkursDraw:
         )
         await kp.process_konkurs_join(join, bot)
 
-        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: "Антон")
+        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: seq[0])
         draw = _FakeCallbackQuery(data="konkurs:draw:42", message=editable)
 
         await kp.process_konkurs_draw(draw, bot)
@@ -184,6 +190,45 @@ class TestKonkursDraw:
         assert "Долбаёб дня: Антон!" in editable.edited_text
         assert editable.edited_markup is None
         assert draw.answers == [(None, False)]
+
+    @pytest.mark.asyncio
+    async def test_draw_shows_username_tag(self, _reset_processor, monkeypatch):
+        bot = _FakeBot()
+        await kp.process_konkurs_command(_FakeMessage(chat=_FakeChat(id=7), message_id=42), bot)
+        editable = _FakeEditableMessage(text="old", reply_markup=object())
+        join = _FakeCallbackQuery(
+            data="konkurs:join:42",
+            from_user=_FakeUser(first_name="Антон", username="anton", id=11),
+            message=editable,
+        )
+        await kp.process_konkurs_join(join, bot)
+
+        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: seq[0])
+        draw = _FakeCallbackQuery(data="konkurs:draw:42", message=editable)
+
+        await kp.process_konkurs_draw(draw, bot)
+
+        assert "Долбаёб дня: Антон (@anton)!" in editable.edited_text
+
+    @pytest.mark.asyncio
+    async def test_draw_without_username_shows_name_only(self, _reset_processor, monkeypatch):
+        bot = _FakeBot()
+        await kp.process_konkurs_command(_FakeMessage(chat=_FakeChat(id=7), message_id=42), bot)
+        editable = _FakeEditableMessage(text="old", reply_markup=object())
+        join = _FakeCallbackQuery(
+            data="konkurs:join:42",
+            from_user=_FakeUser(first_name="Антон", username=None, id=11),
+            message=editable,
+        )
+        await kp.process_konkurs_join(join, bot)
+
+        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: seq[0])
+        draw = _FakeCallbackQuery(data="konkurs:draw:42", message=editable)
+
+        await kp.process_konkurs_draw(draw, bot)
+
+        assert "Долбаёб дня: Антон!" in editable.edited_text
+        assert "@" not in editable.edited_text
 
     @pytest.mark.asyncio
     async def test_draw_without_participants(self, _reset_processor):
@@ -242,13 +287,13 @@ class TestKonkursAutoClose:
         bot = _FakeBot()
         service = kp.__dict__["__konkurs_service"]
         service.start(42)
-        service.join(42, "user_1", "Антон")
+        service.join(42, "user_1", "Антон", "anton")
         _expire(service, 42)
 
-        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: "Антон")
+        monkeypatch.setattr("application.games.konkurs_service.random.choice", lambda seq: seq[0])
         await kp._auto_close(42, 7, 1000, bot)
 
-        assert bot.edited == [(7, 1000, "🏆 Долбаёб дня: Антон!")]
+        assert bot.edited == [(7, 1000, "🏆 Долбаёб дня: Антон (@anton)!")]
         assert service.is_finished(42) is True
 
     @pytest.mark.asyncio

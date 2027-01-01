@@ -14,8 +14,8 @@ class KonkursService:
     CONTEST_SECONDS = 600
 
     def __init__(self):
-        # raffle_id -> {user_id: display_name}
-        self.__raffles: dict[int, dict[str, str]] = {}
+        # raffle_id -> {user_id: {"name": str, "username": str | None}}
+        self.__raffles: dict[int, dict[str, dict]] = {}
         self.__started_at: dict[int, datetime] = {}
         self.__finished: set[int] = set()
 
@@ -40,28 +40,32 @@ class KonkursService:
         """Розыгрыш завершён (победитель уже разыгран)."""
         return raffle_id in self.__finished
 
-    def join(self, raffle_id: int, user_id: str, name: str):
-        """Добавляет участника и возвращает отсортированный список имён.
+    def join(self, raffle_id: int, user_id: str, name: str, username=None):
+        """Добавляет участника.
 
-        Один пользователь может участвовать в розыгрыше только один раз.
-        Возвращает None, если розыгрыш с таким id не был начат.
+        Возвращает кортеж `(added, names)`: `added` — True, если участник добавлен
+        именно этим вызовом (False — он уже участвует); `names` — отсортированный
+        список имён, либо None, если розыгрыш с таким id не был начат.
         """
         participants = self.__raffles.get(raffle_id)
         if participants is None:
-            return None
-        participants.setdefault(user_id, name)
-        return sorted(participants.values())
+            return False, None
+        if user_id in participants:
+            return False, self.participants(raffle_id)
+        participants[user_id] = {"name": name, "username": username}
+        return True, self.participants(raffle_id)
 
     def participants(self, raffle_id: int) -> list[str]:
         participants = self.__raffles.get(raffle_id)
         if participants is None:
             return []
-        return sorted(participants.values())
+        return sorted(p["name"] for p in participants.values())
 
-    def draw(self, raffle_id: int) -> str | None:
+    def draw(self, raffle_id: int):
         """Разыгрывает случайного участника и помечает конкурс завершённым.
 
-        Возвращает None, если участников нет. Вызов всегда завершает конкурс —
+        Возвращает словарь участника `{"name": str, "username": str | None}`
+        либо None, если участников нет. Вызов всегда завершает конкурс —
         запись больше не принимается.
         """
         participants = self.__raffles.get(raffle_id)

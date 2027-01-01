@@ -42,8 +42,9 @@ class TestKonkursServiceJoin:
         service = KonkursService()
         service.start(1)
 
-        names = service.join(1, "user_1", "Антон")
+        added, names = service.join(1, "user_1", "Антон")
 
+        assert added is True
         assert names == ["Антон"]
         assert service.participants(1) == ["Антон"]
 
@@ -52,8 +53,9 @@ class TestKonkursServiceJoin:
         service.start(1)
         service.join(1, "user_1", "Антон")
 
-        names = service.join(1, "user_1", "Антон")
+        added, names = service.join(1, "user_1", "Антон")
 
+        assert added is False
         assert names == ["Антон"]
         assert service.participants(1) == ["Антон"]
 
@@ -66,10 +68,13 @@ class TestKonkursServiceJoin:
 
         assert service.participants(1) == ["Антон", "Боря", "Вова"]
 
-    def test_join_returns_none_for_unknown_raffle(self):
+    def test_join_unknown_raffle_returns_none_names(self):
         service = KonkursService()
 
-        assert service.join(999, "user_1", "Антон") is None
+        added, names = service.join(999, "user_1", "Антон")
+
+        assert added is False
+        assert names is None
         assert service.participants(999) == []
 
 
@@ -82,7 +87,7 @@ class TestKonkursServiceDraw:
 
         winner = service.draw(1)
 
-        assert winner in {"Антон", "Боря"}
+        assert winner["name"] in {"Антон", "Боря"}
 
     def test_draw_returns_none_for_empty_raffle(self):
         service = KonkursService()
@@ -104,6 +109,24 @@ class TestKonkursServiceDraw:
 
         assert service.is_finished(1) is True
 
+    def test_draw_includes_username(self):
+        service = KonkursService()
+        service.start(1)
+        service.join(1, "user_1", "Антон", "anton")
+
+        winner = service.draw(1)
+
+        assert winner == {"name": "Антон", "username": "anton"}
+
+    def test_draw_username_none_when_not_set(self):
+        service = KonkursService()
+        service.start(1)
+        service.join(1, "user_1", "Антон")
+
+        winner = service.draw(1)
+
+        assert winner == {"name": "Антон", "username": None}
+
 
 class TestKonkursServiceExpiry:
     def test_expired_when_time_passed(self):
@@ -124,7 +147,10 @@ class TestKonkursServiceExpiry:
         service = KonkursService()
         service.start(1)
 
-        assert service.join(1, "user_1", "Антон") == ["Антон"]
+        added, names = service.join(1, "user_1", "Антон")
+
+        assert added is True
+        assert names == ["Антон"]
 
     def test_draw_after_expiry_returns_participant(self):
         service = KonkursService()
@@ -132,5 +158,5 @@ class TestKonkursServiceExpiry:
         service.join(1, "user_1", "Антон")
         _expire(service, 1)
 
-        assert service.draw(1) == "Антон"
+        assert service.draw(1)["name"] == "Антон"
         assert service.is_finished(1) is True

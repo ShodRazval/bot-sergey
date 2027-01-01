@@ -174,7 +174,7 @@ class Settings:
 - `/start` — приветствие.
 - `/stats` — статистика пользователя.
 - `/bigger` — игровая команда: прибавляет к свойству `dick_length` пользователя случайное число от −100 до 100 (значение с одной цифрой после запятой). Логика — в `application/games/bigger_service.py` (`BiggerService`).
-- `/konkurs` — розыгрыш «Долбаёб дня»: бот шлёт сообщение с inline-кнопками «Участвовать»/«Разыграть»; нажавшие записываются в участники, «Разыграть» случайно выбирает победителя и завершает голосование. Запись длится 10 минут, после чего бот автоматически разыгрывает победителя и убирает кнопки. Состояние хранится в памяти (`application/games/konkurs_service.py`, `KonkursService`), Telegram-логика и таймер авто-завершения — в `application/telegram_bot/konkurs_processor.py`, регистрация — в `konkurs_controller.py`.
+- `/konkurs` — розыгрыш «Долбаёб дня»: бот шлёт сообщение с inline-кнопками «Участвовать»/«Разыграть»; нажавшие записываются в участники, «Разыграть» случайно выбирает победителя и завершает голосование. В результат добавляется тег победителя `@username` (если он задан). Запись длится 10 минут, после чего бот автоматически разыгрывает победителя и убирает кнопки. Состояние хранится в памяти (`application/games/konkurs_service.py`, `KonkursService`), Telegram-логика и таймер авто-завершения — в `application/telegram_bot/konkurs_processor.py`, регистрация — в `konkurs_controller.py`.
 - `/settings_info` — информация о настройках (защищено).
 - `/set_error_chat` — задать чат для отправки ошибок (защищено, используется `errors_handler`).
 - `/db_stats` — статистика БД: общий размер и размер коллекций (защищено). Логика — в `application/datasource/repositories/database_stats_repository.py` (`DatabaseStatsRepository`).
@@ -232,7 +232,7 @@ class Settings:
 - Репозитории тестируйте против `mongomock` (без реального Mongo).
 - Не тестируйте реализацию библиотек — тестируйте своё поведение.
 - Запуск: `.venv/bin/python -m pytest -q` (проектный venv, Python 3.15).
-- **Текущее состояние:** `134 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_system_processor.py`, `test_handler_chain.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`, `test_bigger_service.py`, `test_balls_service.py`, `test_database_stats_repository.py`, `test_konkurs_service.py`, `test_konkurs_processor.py`.
+- **Текущее состояние:** `138 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_system_processor.py`, `test_handler_chain.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`, `test_bigger_service.py`, `test_balls_service.py`, `test_database_stats_repository.py`, `test_konkurs_service.py`, `test_konkurs_processor.py`.
 - Конкурентная неблокируемость проверяется в `TestBlockingWorkOffloaded` (`test_bot_processor.py`): блокирующий вызов «зависает» в рабочем потоке, пока loop выполняет другие корутины.
 - `tests/conftest.py` задаёт тестовые токены (`API_TOKEN`, `UPDATE_JOKES_TOKEN`); наименования сущностей Mongo читаются из `entity_names.py` и от `.env` не зависят.
 - Настраивайте прогон тестов в CI до выкатки.
