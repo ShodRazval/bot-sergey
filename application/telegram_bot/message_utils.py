@@ -10,6 +10,16 @@ def get_word_form(count):
         return 'раз'
 
 
+def format_bytes(size: int) -> str:
+    """Форматирует размер в байтах в человекочитаемый вид (Б/КБ/МБ/ГБ)."""
+    value = float(size)
+    for unit in ("Б", "КБ", "МБ", "ГБ"):
+        if value < 1024 or unit == "ГБ":
+            return f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.1f} ГБ"
+
+
 def get_user_first_name(message):
     user_name = message.from_user.first_name
     if user_name is None:

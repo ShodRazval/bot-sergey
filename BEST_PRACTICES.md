@@ -55,12 +55,14 @@ main.py                          # точка входа, композиция �
 configuration.py                 # загрузка .env
 application/
   telegram_bot/                  # слой телеграм-общения (контроллеры, DTO, middleware)
-    bot_controller.py            #   регистрация хэндлеров, глобальный errors_handler
-    bot_processor.py             #   обработка публичных/приватных команд
+    bot_controller.py            #   регистрация пользовательских команд, глобальный errors_handler
+    bot_processor.py             #   логика пользовательских команд и чат-сообщений
+    system_controller.py         #   регистрация системных/админ-команд (register_system_commands)
+    system_processor.py          #   логика системных команд (settings_info, set_error_chat, db_stats, add_admin)
     jokes_processor.py           #   обработка документов и альбомов (media group)
     authorization_middleware.py  #   проверка прав до вызова защищённых команд
-    bot_dto.py                   #   BotAnswer — единая модель ответа
-    message_utils.py             #   user_id (sha256), словоформы, утилиты
+    bot_dto.py                   #   BotAnswer + reply() — единая модель и отправка ответа
+    message_utils.py             #   user_id (sha256), словоформы, format_bytes
   flow/                          # бизнес-логика
     message_handler.py           #   MessageHandler — корневой интерфейс (check + handle)
     handler_chain.py             #   HandlerChain — цепочка обработчиков
@@ -137,7 +139,7 @@ class Settings:
 
 Административные команды защищаются **middleware-ом** (`AuthorizationMiddleware`, регистрируется на `dp.message.middleware(...)`), а не фильтрами. Это позволяет короткозамкнуть цепочку и отправить отказ, а не молча пропустить апдейт.
 
-- Список защищённых команд — в константе `AUTHORIZED_COMMANDS` (`authorization_middleware.py`): `settings_info`, `set_error_chat`, `add_new_jokes`. Новые защищённые команды добавляйте сюда.
+- Список защищённых команд — в константе `AUTHORIZED_COMMANDS` (`authorization_middleware.py`): `settings_info`, `set_error_chat`, `add_new_jokes`, `db_stats`. Новые защищённые команды добавляйте сюда.
 - Проверка прав идёт через `AuthorizationService.verify(user_id)` — «пользователь админ или нет».
 - Админ назначается командой **`/add_admin <token>`** (точка входа, middleware-ом не защищается): токен сверяется с глобальным `UPDATE_JOKES_TOKEN`, при совпадении флаг `is_admin: true` сохраняется в `user_settings`.
 - Слой Telegram только вызывает `AuthorizationService` — сама логика сравнения токена живёт в `flow/authorization_service.py` и не зависит от aiogram.
@@ -165,13 +167,16 @@ class Settings:
 - Скачивание файла (`bot.download`) — только после авторизации; проверяйте расширение (`is_supported_file_extension`).
 - Буфер/таски альбомов держите как модульные состояния в `jokes_processor.py`; в тестах сбрасывайте их в фикстурах.
 
-### Актуальные команды бота (`bot_controller.py`)
+### Актуальные команды бота
+
+Пользовательские команды регистрируются в `bot_controller.py` и обрабатываются `bot_processor.py`; системные/админ-команды — в `system_controller.py` (`register_system_commands`) с логикой в `system_processor.py`.
 
 - `/start` — приветствие.
 - `/stats` — статистика пользователя.
 - `/bigger` — игровая команда: прибавляет к свойству `dick_length` пользователя случайное число от −100 до 100 (значение с одной цифрой после запятой). Логика — в `application/games/bigger_service.py` (`BiggerService`).
 - `/settings_info` — информация о настройках (защищено).
 - `/set_error_chat` — задать чат для отправки ошибок (защищено, используется `errors_handler`).
+- `/db_stats` — статистика БД: общий размер и размер коллекций (защищено). Логика — в `application/datasource/repositories/database_stats_repository.py` (`DatabaseStatsRepository`).
 - `/add_admin <token>` — назначить пользователя администратором (точка входа).
 - `/add_new_jokes` — загрузка анекдотов из документа/альбома (защищено).
 
@@ -226,7 +231,7 @@ class Settings:
 - Репозитории тестируйте против `mongomock` (без реального Mongo).
 - Не тестируйте реализацию библиотек — тестируйте своё поведение.
 - Запуск: `.venv/bin/python -m pytest -q` (проектный venv, Python 3.15).
-- **Текущее состояние:** `55 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_handler_chain.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`.
+- **Текущее состояние:** `106 passed` (зелёный прогон). Файлы: `test_bot_controller.py`, `test_bot_processor.py`, `test_system_processor.py`, `test_handler_chain.py`, `test_flow_handlers.py`, `test_settings_repository.py`, `test_users_stats_repository.py`, `test_bigger_service.py`, `test_balls_service.py`, `test_database_stats_repository.py`.
 - Конкурентная неблокируемость проверяется в `TestBlockingWorkOffloaded` (`test_bot_processor.py`): блокирующий вызов «зависает» в рабочем потоке, пока loop выполняет другие корутины.
 - `tests/conftest.py` задаёт тестовые токены (`API_TOKEN`, `UPDATE_JOKES_TOKEN`); наименования сущностей Mongo читаются из `entity_names.py` и от `.env` не зависят.
 - Настраивайте прогон тестов в CI до выкатки.

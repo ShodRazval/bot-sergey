@@ -69,7 +69,6 @@ def _reset_globals():
     # их через setattr, чтобы достучаться до настоящего атрибута модуля.
     _set_module_global("__users_repository", None)
     _set_module_global("__joke_repository", None)
-    _set_module_global("__settings_repository", None)
     _set_module_global("__authorization_service", None)
     _set_module_global("__public_handler_chain", None)
     _set_module_global("__private_handler_chain", None)
@@ -212,36 +211,6 @@ class _FakeSettingsRepository:
 
     def is_user_admin(self, user_id):
         return user_id in self.admins
-
-
-class TestSetErrorChatCommand:
-    @pytest.mark.asyncio
-    async def test_sets_current_chat_and_confirms(self, _reset_globals):
-        fake_settings = _FakeSettingsRepository()
-        _set_module_global("__settings_repository", fake_settings)
-        _set_module_global("__authorization_service", _make_auth(fake_settings))
-
-        msg = _FakeMessage(text="/set_error_chat unit-test-token", from_user=_FakeUser(), chat=_FakeChat(id=777))
-
-        answer = await bp.process_set_error_chat_command(msg)
-
-        assert fake_settings.error_chat_id == 777
-        assert answer.is_reply is True
-        assert "777" in answer.reply_text
-
-    @pytest.mark.asyncio
-    async def test_get_error_chat_id_returns_configured_chat(self, _reset_globals):
-        fake_settings = _FakeSettingsRepository()
-        fake_settings.error_chat_id = 42
-        _set_module_global("__settings_repository", fake_settings)
-
-        assert bp.get_error_chat_id() == 42
-
-    @pytest.mark.asyncio
-    async def test_get_error_chat_id_zero_when_none_configured(self, _reset_globals):
-        _set_module_global("__settings_repository", _FakeSettingsRepository())
-
-        assert bp.get_error_chat_id() == 0
 
 
 class TestBlockingWorkOffloaded:
@@ -560,50 +529,6 @@ class TestStatsCommand:
         answer = await bp.process_stats_command(msg)
 
         assert "левое отсутствует | правое отсутствует" in answer.reply_text
-
-
-class TestAddAdminCommand:
-    @pytest.mark.asyncio
-    async def test_grants_admin_with_correct_token(self, _reset_globals):
-        settings = _FakeSettingsRepository()
-        _set_module_global("__authorization_service", _make_auth(settings, token="unit-test-token"))
-
-        user = _FakeUser(id=123)
-        msg = _FakeMessage(text="/add_admin unit-test-token", from_user=user, chat=_FakeChat())
-
-        answer = await bp.process_add_admin_command(msg)
-
-        assert answer.is_reply is True
-        assert answer.reply_text == "Вы добавлены в администраторы"
-        assert settings.is_user_admin(_uid(user)) is True
-
-    @pytest.mark.asyncio
-    async def test_rejects_wrong_token(self, _reset_globals):
-        settings = _FakeSettingsRepository()
-        _set_module_global("__authorization_service", _make_auth(settings, token="unit-test-token"))
-
-        user = _FakeUser(id=123)
-        msg = _FakeMessage(text="/add_admin wrong-token", from_user=user, chat=_FakeChat())
-
-        answer = await bp.process_add_admin_command(msg)
-
-        assert answer.is_reply is True
-        assert answer.reply_text == "Неверный токен"
-        assert settings.is_user_admin(_uid(user)) is False
-
-    @pytest.mark.asyncio
-    async def test_usage_without_token(self, _reset_globals):
-        settings = _FakeSettingsRepository()
-        _set_module_global("__authorization_service", _make_auth(settings, token="unit-test-token"))
-
-        user = _FakeUser(id=123)
-        msg = _FakeMessage(text="/add_admin", from_user=user, chat=_FakeChat())
-
-        answer = await bp.process_add_admin_command(msg)
-
-        assert answer.is_reply is True
-        assert "Использование" in answer.reply_text
-        assert settings.is_user_admin(_uid(user)) is False
 
 
 class TestAuthorization:

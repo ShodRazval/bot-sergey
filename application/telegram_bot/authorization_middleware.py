@@ -8,7 +8,7 @@ from application.telegram_bot.bot_processor import _verify_user
 
 # Команды, требующие прав администратора. Добавляй новые защищённые команды сюда.
 # /add_admin — точка входа и не защищается (для назначения админа нужен лишь токен).
-AUTHORIZED_COMMANDS = {"settings_info", "set_error_chat", "add_new_jokes"}
+AUTHORIZED_COMMANDS = {"settings_info", "set_error_chat", "add_new_jokes", "db_stats"}
 
 
 class AuthorizationMiddleware(BaseMiddleware):

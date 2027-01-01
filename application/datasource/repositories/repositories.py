@@ -3,6 +3,7 @@ from application.datasource.repositories.users_stats_repository import UserStats
 from application.datasource.repositories.jokes_repository import JokesRepository
 from application.datasource.repositories.words_repository import WordsRepository
 from application.datasource.repositories.settings_repository import SettingsRepository
+from application.datasource.repositories.database_stats_repository import DatabaseStatsRepository
 from pymongo.database import Database
 
 
@@ -13,6 +14,7 @@ class MongoRepositories:
     __users_repository: UserStatsRepository
     __words_repository: WordsRepository
     __settings_repository: SettingsRepository
+    __database_stats_repository: DatabaseStatsRepository
 
     _instance = None
 
@@ -31,6 +33,7 @@ class MongoRepositories:
         self.__jokes_repository = JokesRepository(self.__connection)
         self.__words_repository = WordsRepository(self.__connection)
         self.__settings_repository = SettingsRepository(self.__connection)
+        self.__database_stats_repository = DatabaseStatsRepository(self.__connection)
 
     def get_users_repository(self):
         return self.__users_repository
@@ -43,3 +46,6 @@ class MongoRepositories:
 
     def get_settings_repository(self):
         return self.__settings_repository
+
+    def get_database_stats_repository(self):
+        return self.__database_stats_repository

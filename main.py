@@ -10,6 +10,7 @@ from application.games.balls_service import BallsService
 from application.telegram_bot.bot_controller import run_bot
 from application.telegram_bot.bot_processor import init_processor
 from application.telegram_bot.jokes_processor import init_jokes_processor
+from application.telegram_bot.system_processor import init_system_processor
 
 
 def main():
@@ -25,16 +26,22 @@ def main():
     )
     bigger_service = BiggerService(repositories.get_users_repository())
     balls_service = BallsService(repositories.get_users_repository())
+    public_chain = create_public_chain()
 
     init_processor(
         repositories.get_jokes_repository(),
         repositories.get_users_repository(),
         repositories.get_words_repository(),
-        repositories.get_settings_repository(),
-        create_public_chain(),
+        public_chain,
         authorization_service,
         bigger_service,
-        balls_service
+        balls_service,
+    )
+    init_system_processor(
+        repositories.get_settings_repository(),
+        repositories.get_database_stats_repository(),
+        authorization_service,
+        public_chain,
     )
     init_jokes_processor(jokes_processing_service)
 

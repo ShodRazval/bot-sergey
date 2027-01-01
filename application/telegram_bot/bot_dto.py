@@ -1,3 +1,7 @@
+from aiogram import Bot
+from aiogram.types import Message
+
+
 class BotAnswer:
     is_end: bool
 
@@ -24,3 +28,11 @@ class BotAnswer:
 
     def is_end_check(self) -> bool:
         return self.is_end
+
+
+async def reply(msg: Message, answer: BotAnswer, bot: Bot):
+    """Отправляет пользователю ответ из BotAnswer через заданного бота."""
+    if answer.is_reply:
+        await msg.answer(answer.reply_text)
+    if answer.is_joke:
+        await bot.send_message(chat_id=msg.chat.id, text=answer.joke_text)
