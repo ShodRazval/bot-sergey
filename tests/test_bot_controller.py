@@ -1,5 +1,6 @@
 import pytest
 from aiogram import types
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.types import ErrorEvent
 from datetime import datetime, timezone
 
@@ -65,3 +66,42 @@ class TestSendErrorToErrorChat:
 
         # Не должно упасть, несмотря на ошибку отправки.
         await bc._send_error_to_error_chat(_make_event())
+
+
+class _FakeDispatcher:
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+
+    def run_polling(self, bot):
+        if not self.outcomes:
+            return
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+
+
+class TestRunBot:
+    def test_retries_on_network_error_then_runs(self, monkeypatch):
+        sleeps = []
+        monkeypatch.setattr(bc, "__bot", object())
+        monkeypatch.setattr(bc, "dp", _FakeDispatcher(
+            [TelegramNetworkError(object(), "Temporary failure in name resolution"), None]
+        ))
+        monkeypatch.setattr(bc.time, "sleep", lambda s: sleeps.append(s))
+        monkeypatch.setenv("BOT_RETRY_DELAY_SEC", "2")
+
+        bc.run_bot()
+
+        # Одна сетевая ошибка -> одна пауза, затем успешный запуск и выход.
+        assert sleeps == [2]
+
+    def test_exits_cleanly_on_first_success(self, monkeypatch):
+        sleeps = []
+        monkeypatch.setattr(bc, "__bot", object())
+        monkeypatch.setattr(bc, "dp", _FakeDispatcher([None]))
+        monkeypatch.setattr(bc.time, "sleep", lambda s: sleeps.append(s))
+        monkeypatch.setenv("BOT_RETRY_DELAY_SEC", "3")
+
+        bc.run_bot()
+
+        assert sleeps == []

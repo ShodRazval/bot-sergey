@@ -1,8 +1,10 @@
 import asyncio
 import logging
 import os
+import time
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import Command, CommandStart
 from aiogram.types import ErrorEvent, Message
 
@@ -84,4 +86,16 @@ def run_bot():
     logger.info("======================================\n" +
                 "                              Bot-Sergey\n" +
                 "================================================================================")
-    dp.run_polling(__bot)
+    retry_delay_sec = int(os.environ.get('BOT_RETRY_DELAY_SEC', '10'))
+    while True:
+        try:
+            dp.run_polling(__bot)
+            # run_polling возвращается без исключения только при штатной остановке (SIGINT/SIGTERM)
+            logger.warning("Polling stopped. Бот остановлен штатно.")
+            return
+        except TelegramNetworkError as exc:
+            logger.error(
+                "Сетевая ошибка при polling (%s). Повтор через %s сек...",
+                exc, retry_delay_sec,
+            )
+            time.sleep(retry_delay_sec)
